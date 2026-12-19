@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { product } from '@bokku/shared/catalog';
-import { writePass } from '@bokku/shared/pass';
-import { checkPitch, closest, moneyBack, waitWords, walk } from '../src/lib/rules.ts';
+import { readPass, writePass } from '@bokku/shared/pass';
+import { checkPitch, closest, jobFrom, moneyBack, waitWords, walk } from '../src/lib/rules.ts';
 import type { Job, Line } from '../src/lib/types.ts';
 
 const now = Date.UTC(2026, 11, 19, 12);
@@ -19,6 +19,10 @@ test('door: good, used, old, wrong store, not packed, nonsense', () => {
   assert.equal(c('abc234', {}, [job('packing')]), 'not ready');
   assert.equal(c('abc234', {}, [job('ready')]), 'ok');
   assert.equal(c('abc234', { ABC234: now }), 'used', 'a typed code is remembered after the order has left');
+  assert.equal(c(pass({ mode: 'collect' })), 'to pack', 'a new order from the shopper app goes on the list');
+  const j = jobFrom(readPass(pass({ mode: 'collect' }))!, now);
+  assert.equal(c(pass({ mode: 'collect' }), {}, [j]), 'not ready');
+  assert.equal(c(pass({ mode: 'collect' }), {}, [{ ...j, status: 'ready' }]), 'ok');
   assert.equal(c('hello'), 'unknown');
   assert.deepEqual(checkPitch('ABC234', 'ketu', {}, [job('ready')], now).lines, [{ id: 'bread', qty: 1 }]);
 });

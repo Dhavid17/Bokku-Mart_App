@@ -6,7 +6,7 @@ import { applyPrices, maybeProduct, product, type Level } from '@bokku/shared/ca
 import { sampleOrders } from '@/data/sample';
 import { live } from '@bokku/shared/server';
 import { applySwap, count, passCode, total, type Basket, type Swap } from '@bokku/shared/budget';
-import type { Notice, Wants } from '@/lib/plan';
+import { backNotice, dropNotice, PITCH_WAIT, type Notice, type Wants } from '@/lib/plan';
 import { forecast, isLow, type Forecast, type Order, type RefillRule } from '@/lib/refill';
 
 // The web build renders once on a server, where there is nothing to read from.
@@ -41,7 +41,13 @@ type State = {
   returns: Return[];
   ifMissing: 'swap' | 'refund';
   stock: Record<string, Level>;
-  bellFor: Record<string, true>;
+  // When the alert was asked for.
+  bellFor: Record<string, number>;
+  // Pitch mode only: price alerts waiting to come true, and prices that already dropped.
+  drops: Record<string, { at: number; below: number }>;
+  prices: Record<string, number>;
+  // Barcodes this phone was taught.
+  learned: Record<string, string>;
   toast: Toast | null;
 
   add: (id: string, qty?: number) => void;
@@ -65,6 +71,8 @@ type State = {
   readAll: () => void;
   giveBack: (r: Omit<Return, 'at'>) => void;
   bell: (id: string) => void;
+  learn: (code: string, id: string) => void;
+  settlePitch: () => Omit<Notice, 'id' | 'at'>[];
   feed: (prices: { id: string; price: number }[], stock: Record<string, Level>) => void;
 };
 
@@ -90,6 +98,9 @@ export const useApp = create<State>()(
       ifMissing: 'swap',
       stock: live ? {} : sampleStock,
       bellFor: {},
+      drops: {},
+      prices: {},
+      learned: {},
       toast: null,
 
       add: (id, qty = 1) =>
@@ -129,8 +140,10 @@ export const useApp = create<State>()(
       setStore: (storeId) => set({ storeId }),
       watch: (id, below) =>
         set((s) => {
-          const { [id]: _, ...rest } = s.watches;
-          return { watches: below === null ? rest : { ...s.watches, [id]: below } };
+          const { [id]: _, ...watches } = s.watches;
+          const { [id]: __, ...drops } = s.drops;
+          if (below === null) return { watches, drops };
+          return { watches: { ...watches, [id]: below }, drops: live ? drops : { ...drops, [id]: { at: Date.now() + PITCH_WAIT, below } } };
         }),
 
       say: (text, undo) => set({ toast: { text, undo, key: Date.now() } }),
@@ -176,19 +189,41 @@ export const useApp = create<State>()(
         set((s) => {
           const now = Date.now();
           const known = new Set(s.inbox.map((m) => m.id));
-          const due = s.planned.filter((n) => n.at <= now && !known.has(n.id)).map((n) => ({ ...n, read: false }));
+          const due = s.planned
+            // The time is part of the name, so next week's reminder is not mistaken for this week's.
+            .map((n) => ({ ...n, id: `${n.id}@${n.at}`, read: false }))
+            .filter((n) => n.at <= now && !known.has(n.id) && !/^(back|drop)\./.test(n.id));
           return { planned: next, inbox: due.length ? [...due.reverse(), ...s.inbox].slice(0, 60) : s.inbox };
         }),
       readAll: () => set((s) => ({ inbox: s.inbox.map((m) => ({ ...m, read: true })) })),
       giveBack: (r) => set((s) => ({ returns: [{ ...r, at: Date.now() }, ...s.returns] })),
-      bell: (id) => set((s) => { const { [id]: on, ...rest } = s.bellFor; return { bellFor: on ? rest : { ...s.bellFor, [id]: true } }; }),
+      bell: (id) => set((s) => { const { [id]: on, ...rest } = s.bellFor; return { bellFor: on ? rest : { ...s.bellFor, [id]: Date.now() } }; }),
+      learn: (code, id) => set((s) => ({ learned: { ...s.learned, [code]: id } })),
+
+      // Pitch mode has no store behind it, so an alert comes true a minute after it is asked for.
+      settlePitch: () => {
+        const s = get();
+        const now = Date.now();
+        const news: Omit<Notice, 'id' | 'at'>[] = [];
+        const back = Object.keys(s.bellFor).filter((id) => now - s.bellFor[id] >= PITCH_WAIT);
+        const cut = Object.keys(s.drops).filter((id) => now >= s.drops[id].at);
+        if (live || (!back.length && !cut.length)) return news;
+        const stock = { ...s.stock }, bellFor = { ...s.bellFor }, drops = { ...s.drops }, prices = { ...s.prices }, watches = { ...s.watches };
+        for (const id of back) { stock[id] = 'plenty'; delete bellFor[id]; news.push(backNotice(id, s.storeId)); }
+        for (const id of cut) { prices[id] = drops[id].below; news.push(dropNotice(id, drops[id].below)); delete drops[id]; delete watches[id]; }
+        applyPrices(Object.entries(prices).map(([id, price]) => ({ id, price })));
+        set({ stock, bellFor, drops, prices, watches });
+        for (const n of news) get().post(n);
+        return news;
+      },
+
       feed: (prices, stock) => { applyPrices(prices); set({ stock }); },
     }),
     {
       name: 'bokku.v2',
       storage,
-      partialize: ({ basket, orders, rules, autoAdded, settings, budget, storeId, watches, name, greeted, wants, basketAt, planned, inbox, returns, ifMissing, bellFor }) => ({
-        basket, rules, autoAdded, settings, budget, storeId, watches, name, greeted, wants, basketAt, planned, inbox, returns, ifMissing, bellFor,
+      partialize: ({ basket, orders, rules, autoAdded, settings, budget, storeId, watches, name, greeted, wants, basketAt, planned, inbox, returns, ifMissing, bellFor, drops, prices, learned, stock }) => ({
+        basket, rules, autoAdded, settings, budget, storeId, watches, name, greeted, wants, basketAt, planned, inbox, returns, ifMissing, bellFor, drops, prices, learned, stock,
         // Pass tokens open a door, so they are never written to ordinary storage.
         orders: orders.map(({ token: _, ...o }) => o),
       }),
@@ -197,6 +232,9 @@ export const useApp = create<State>()(
         const s = { ...now, ...(saved as Partial<State>) };
         s.basket = Object.fromEntries(Object.entries(s.basket).filter(([id]) => maybeProduct(id)));
         s.orders = s.orders.map((o) => ({ ...o, lines: o.lines.filter((l) => maybeProduct(l.id)) }));
+        // Alerts saved by an older version had no time on them.
+        s.bellFor = Object.fromEntries(Object.entries(s.bellFor).map(([id, at]) => [id, Number(at) > 1 ? at : Date.now()]));
+        applyPrices(Object.entries(s.prices).map(([id, price]) => ({ id, price })));
         return s;
       },
       onRehydrateStorage: () => () => useApp.setState({ ready: true }),

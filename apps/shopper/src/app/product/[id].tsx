@@ -6,6 +6,7 @@ import { betterSize, maybeProduct } from '@bokku/shared/catalog';
 import { done, tick } from '@bokku/shared/feel';
 import { naira } from '@bokku/shared/money';
 import { server } from '@bokku/shared/server';
+import { go } from '@/lib/go';
 import { allow } from '@/lib/notices';
 import { leftWords } from '@/lib/refill';
 import { useApp, useForecast } from '@/state/store';
@@ -139,7 +140,7 @@ export default function ProductPage() {
         <View style={[s.page, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
           {qty > 0 && <Stepper qty={qty} name={p.short} onChange={(q) => setQty(p.id, q)} />}
           {qty > 0
-            ? <Button tone="ink" style={{ flex: 1 }} label="See basket" onPress={() => router.navigate('/basket')} />
+            ? <Button tone="ink" style={{ flex: 1 }} label="See basket" onPress={() => go('/basket')} />
             : level === 'none' ? <Button style={{ flex: 1 }} tone={bellFor[p.id] ? 'quiet' : 'blue'} label={bellFor[p.id] ? 'We will tell you' : 'Tell me when it is back'} onPress={ring} />
             : <Button style={{ flex: 1 }} label="Add to basket" price={p.price} onPress={() => { done(); add(p.id); }} />}
         </View>

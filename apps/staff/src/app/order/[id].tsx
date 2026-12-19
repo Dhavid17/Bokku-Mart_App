@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 
-import { aisles, product, productByBarcode } from '@bokku/shared/catalog';
+import { aisles, maybeProduct, product, productByBarcode } from '@bokku/shared/catalog';
 import { done, thud, tick } from '@bokku/shared/feel';
 import { Button, Gap, Glyph, IconButton, Press, Price, Stepper, Txt } from '@bokku/shared/kit';
 import { naira, plural } from '@bokku/shared/money';
 import { Pack } from '@bokku/shared/pack';
+import { live } from '@bokku/shared/server';
 import { color } from '@bokku/shared/theme';
 import { closest, moneyBack, walk } from '@/lib/rules';
 import { useStaff } from '@/lib/store';
@@ -25,6 +26,8 @@ export default function Order() {
   const [scan, setScan] = useState(false);
   const [bags, setBags] = useState(1);
   const [busy, setBusy] = useState(false);
+  const learned = useStaff((s) => s.learned);
+  const [newCode, setNewCode] = useState('');
   const back = <IconButton name="back" label="Back" bg={color.paper} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={{ marginBottom: 8 }} />;
 
   if (!job) return <Frame title="This order has left" left={back}><Gap h={12} /><Button label="Back to orders" onPress={() => router.replace('/')} /></Frame>;
@@ -41,7 +44,8 @@ export default function Order() {
   const money = moneyBack(job.lines);
 
   const onCode = (code: string) => {
-    const p = productByBarcode(code);
+    const p = productByBarcode(code) ?? maybeProduct(learned[code] ?? '');
+    if (!p && !live) { thud(); setNewCode(code); return; }
     const l = p && job.lines.find((x) => x.id === p.id);
     if (!l) { thud(); say(p ? `${p.name} is not on this order` : 'We do not know that barcode'); return; }
     if (l.state !== 'waiting') { say(`${p.name} is already in`); return; }
@@ -72,7 +76,19 @@ export default function Order() {
   return (
     <Frame title={`${job.who || 'Shopper'}, ${plural(job.lines.reduce((s, l) => s + l.qty, 0), 'item')}`} left={back} dock={dock}
       note={job.status === 'ready' ? 'Ready. Check the pass at the door before you hand it over.' : job.ifMissing === 'swap' ? 'If something is finished, swap it for something close.' : 'If something is finished, leave it out.'}>
-      {scan && packing && left > 0 && (
+      {!!newCode && packing && (
+        <View style={[st.box, { marginTop: 14, backgroundColor: color.yellow }]}>
+          <Txt v="head">New barcode. Which one is it?</Txt>
+          {lines.filter((l) => l.state === 'waiting').slice(0, 6).map((l) => (
+            <Press key={l.id} style={st.swap} accessibilityLabel={`It is ${product(l.id).name}`} onPress={() => { useStaff.setState((s) => ({ learned: { ...s.learned, [newCode]: l.id } })); setNewCode(''); done(); void put(l, 'packed'); }}>
+              <Pack kind={product(l.id).kind} tone={product(l.id).tone} label={product(l.id).label} size={40} middle />
+              <Txt v="strong" style={{ flex: 1 }}>{product(l.id).name}, {product(l.id).size}</Txt>
+            </Press>
+          ))}
+          <Button tone="quiet" label="None of these" onPress={() => setNewCode('')} />
+        </View>
+      )}
+      {scan && packing && left > 0 && !newCode && (
         <View style={{ height: 230, marginTop: 14, borderRadius: 14, overflow: 'hidden', backgroundColor: color.ink }}>
           <Lens types={['ean13', 'ean8', 'upc_a', 'upc_e', 'code128']} why="Scan each item so nothing is missed" onCode={onCode} />
         </View>

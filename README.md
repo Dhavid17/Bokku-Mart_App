@@ -13,9 +13,13 @@ This is a concept. It is not an official Bokku Mart product. Products, prices an
 
 With no server set, both apps run on sample data. No money moves. A pass made on the shopper phone scans on the staff phone, so you can show the whole trip with two phones:
 
+With only one phone, install both apps on it and tap Show it in the staff app under the code.
+
 1. Shopper phone: add a few items, choose Pay here and walk out, then Pay and get pass.
 2. Staff phone: open Door and scan the code. It says Let them go. Scan it again and it says Already used.
-3. Staff phone: wait 45 seconds on Pack. A new order arrives with a notification.
+3. Shopper phone: order again with Pack it for me. Staff phone: scan that code and the order joins the packing list.
+4. Shopper phone: open Messages and use Show one now to make any notification arrive at once. Price and stock alerts come true after about a minute.
+5. Staff phone: wait 45 seconds on Pack. A new order arrives with a notification.
 
 ## Run it
 
@@ -42,7 +46,7 @@ All of these run on GitHub after every push and once a week.
 Or on GitHub open Releases, choose Draft a new release, type a new tag such as v1.0.1 and publish. The APK files are added about 40 minutes later.
 
 GitHub builds both APK files, installs them on an Android emulator, uses them, and publishes them only if nothing fails.
-Each build is signed with a new random key unless you add your own, so remove the old copy before you install a new one. To keep one key, add `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` to the repository secrets. The key name inside must be `bokku`. Keep a backup. If you lose it you cannot update the app.
+Each build is signed with a new random key unless you add your own, so you must remove the old copy before you install a new one. To fix that for good, run `bash scripts/make-key.sh` once on your computer. It needs Java and the GitHub command line tool. Keep a backup of the file it makes. If you lose it you cannot update the app.
 
 ## Go live
 

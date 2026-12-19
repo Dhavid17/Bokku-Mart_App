@@ -2,14 +2,16 @@ import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'ex
 import { router, useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Platform, StyleSheet, TextInput, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Linking, Platform, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { product, productByBarcode, type Product } from '@bokku/shared/catalog';
+import { maybeProduct, product, productByBarcode, type Product } from '@bokku/shared/catalog';
 import { count, total } from '@bokku/shared/budget';
 import { done } from '@bokku/shared/feel';
 import { plural } from '@bokku/shared/money';
+import { live } from '@bokku/shared/server';
+import { search } from '@/lib/reader';
 import { useApp, useUi } from '@/state/store';
 import { Button, Glyph, Press, Price, Row, Stepper, Txt } from '@bokku/shared/kit';
 import { Meter } from '@bokku/shared/meter';
@@ -24,7 +26,8 @@ export default function Scan() {
   const { top } = useSafeAreaInsets();
   const under = useFoot();
   const focused = useIsFocused();
-  const { basket, budget, add, setQty } = useApp();
+  const { basket, budget, add, setQty, learned, learn } = useApp();
+  const [teach, setTeach] = useState('');
   const typing = useUi((u) => u.typing);
   const [permission, ask] = useCameraPermissions();
   const [last, setLast] = useState<Product | null>(null);
@@ -36,8 +39,9 @@ export default function Scan() {
   useEffect(() => { if (typing) setTyped(''); }, [typing]);
 
   const take = (code: string) => {
-    const p = productByBarcode(code);
+    const p = productByBarcode(code) ?? maybeProduct(learned[code] ?? '');
     setUnknown(p ? '' : code);
+    setTeach('');
     if (!p) return;
     done();
     add(p.id);
@@ -46,6 +50,8 @@ export default function Scan() {
   const onScan = ({ data }: BarcodeScanningResult) => {
     const now = Date.now();
     // The camera reports the same label many times a second. Count it once every two seconds.
+    // Wait while someone is telling us what the last one was.
+    if (unknown && !live) return;
     if (data === seen.current.code && now - seen.current.at < 2000) { seen.current.at = now; return; }
     seen.current = { code: data, at: now };
     take(data);
@@ -56,7 +62,7 @@ export default function Scan() {
   const qty = last ? basket[last.id] ?? 0 : 0;
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.ink }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: color.ink }}>
       {focused && <StatusBar style="light" />}
       {camera && focused && (
         <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128'] }} onBarcodeScanned={onScan} />
@@ -118,7 +124,7 @@ export default function Scan() {
               />
               <Button tone="ink" label={typed ? 'Add' : 'Cancel'} onPress={() => { if (typed) take(typed); setTyped(null); }} />
             </Row>
-          ) : last && qty > 0 ? (
+          ) : unknown && !live ? null : last && qty > 0 ? (
             <Animated.View key={last.id} entering={FadeIn.duration(140)} style={s.last}>
               <Animated.View entering={ZoomIn.duration(200)}><Pack kind={last.kind} tone={last.tone} label={last.label} size={60} middle /></Animated.View>
               <View style={{ flex: 1 }}>
@@ -133,10 +139,27 @@ export default function Scan() {
             </Press>
           )}
           {!!unknown && typed === null && (
-            <Txt v="small" c={color.red} style={{ paddingHorizontal: gutter, marginTop: 4 }}>Barcode {unknown} is not on our list. Ask at the till for this one.</Txt>
+            live ? (
+              <Txt v="small" c={color.red} style={{ paddingHorizontal: gutter, marginTop: 4 }}>Barcode {unknown} is not on our list. Ask at the till for this one.</Txt>
+            ) : (
+              <View style={{ paddingHorizontal: gutter, gap: 8, marginTop: 4 }}>
+                <Row style={{ justifyContent: 'space-between' }}>
+                  <Txt v="head">New barcode. What is it?</Txt>
+                  <Press hitSlop={10} onPress={() => setUnknown('')} style={{ paddingVertical: 8 }}><Txt v="strong" style={{ textDecorationLine: 'underline' }}>Skip</Txt></Press>
+                </Row>
+                <TextInput value={teach} onChangeText={setTeach} placeholder="Rice, milk, soap" placeholderTextColor={color.inkSoft} accessibilityLabel="What is this product" autoCorrect={false} style={s.teach} />
+                {(teach.trim() ? search(teach) : ['milkpowder', 'noodle', 'soap'].map(product)).slice(0, 3).map((p) => (
+                  <Press key={p.id} dip={0.99} accessibilityLabel={`It is ${p.name}, ${p.size}`} onPress={() => { const code = unknown; learn(code, p.id); done(); add(p.id); setLast(p); setUnknown(''); Keyboard.dismiss(); }} style={s.guess}>
+                    <Pack kind={p.kind} tone={p.tone} label={p.label} size={40} middle />
+                    <Txt v="strong" style={{ flex: 1 }} numberOfLines={1}>{p.name}, {p.size}</Txt>
+                    <Price n={p.price} size={21} />
+                  </Press>
+                ))}
+              </View>
+            )
           )}
           {!!budget && <View style={{ paddingHorizontal: gutter, marginTop: 12 }}><Meter spent={total(basket)} budget={budget} /></View>}
-          {n > 0 && (
+          {n > 0 && !unknown && (
             <Press accessibilityLabel={`Basket, ${plural(n, 'item')}`} onPress={() => router.navigate('/basket')} style={s.sum}>
               <Txt v="head" c={color.paper} style={{ flex: 1 }}>{plural(n, 'item')}</Txt>
               <Price n={total(basket)} size={30} c={color.yellow} />
@@ -145,7 +168,7 @@ export default function Scan() {
           )}
         </View>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -156,6 +179,8 @@ const s = StyleSheet.create({
   corner: { position: 'absolute', width: 44, height: 44, borderColor: color.yellow },
   sheet: { backgroundColor: color.yellow, paddingTop: 14 },
   last: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: gutter },
+  teach: { height: 54, borderRadius: 14, backgroundColor: color.paper, paddingHorizontal: 16, fontFamily: font.semi, fontSize: 17, color: color.ink },
+  guess: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: color.paper, borderRadius: 10, paddingHorizontal: 12, minHeight: 50 },
   input: { flex: 1, minWidth: 0, height: 56, borderRadius: 14, backgroundColor: color.paper, paddingHorizontal: 16, fontFamily: font.semi, fontSize: 17, color: color.ink },
   sum: { marginHorizontal: gutter, marginTop: 12, backgroundColor: color.ink, borderRadius: 14, minHeight: 56, paddingLeft: 20, paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
 });

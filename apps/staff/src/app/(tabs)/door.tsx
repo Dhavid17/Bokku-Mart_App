@@ -1,5 +1,5 @@
-import { useIsFocused } from 'expo-router';
-import { useState } from 'react';
+import { router, useIsFocused } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +9,8 @@ import { done, thud } from '@bokku/shared/feel';
 import { Button, Glyph, Txt } from '@bokku/shared/kit';
 import { digits, naira, plural } from '@bokku/shared/money';
 import { itemsToCheck, readPass } from '@bokku/shared/pass';
+import { live } from '@bokku/shared/server';
+import { store } from '@bokku/shared/stores';
 import { color, font, gutter } from '@bokku/shared/theme';
 import { useStaff } from '@/lib/store';
 import type { Check } from '@/lib/types';
@@ -24,9 +26,10 @@ const words = (c: Check): [string, string] => {
     case 'ok': return c.mode === 'collect' ? ['Hand it over', `${plural(c.bags ?? 1, 'bag')}, paid ${naira(c.total ?? 0)}`] : ['Let them go', `Paid ${naira(c.total ?? 0)}`];
     case 'used': return ['Stop. Already used', c.usedAt ? `This pass was used at ${clock(c.usedAt)}.` : 'This pass was used before.'];
     case 'expired': return ['Stop. Too old', 'This pass ended. Send them to the till.'];
-    case 'other store': return ['Stop. Wrong store', 'This was paid at another store.'];
+    case 'other store': return ['Stop. Wrong store', c.storeId ? `This was paid at ${store(c.storeId).name}.` : 'This was paid at another store.'];
+    case 'to pack': return ['New order to pack', 'It is on the packing list now. Pack it, then scan this pass again.'];
     case 'not ready': return ['Not packed yet', 'Ask them to wait. We are still packing this order.'];
-    default: return ['Stop. Not a pass', 'We do not know this code. Send them to the till.'];
+    default: return ['Stop. Not a pass', live ? 'We do not know this code. Send them to the till.' : 'If it came from the shopper app, scan the square code. Typed codes need the live server.'];
   }
 };
 
@@ -43,8 +46,15 @@ export default function Door() {
   const [got, setGot] = useState<(Check & { code: string }) | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const look = async (text: string) => {
-    if (busy || got) return;
+  const incoming = useStaff((s) => s.incoming);
+  useEffect(() => {
+    if (!incoming) return;
+    useStaff.setState({ incoming: null });
+    void look(incoming, true);
+  }, [incoming]);
+
+  const look = async (text: string, force = false) => {
+    if (!force && (busy || got)) return;
     setBusy(true);
     try {
       const r = await check(text);
@@ -61,9 +71,9 @@ export default function Door() {
     const spot = ok && got.mode === 'aisle' ? itemsToCheck(got.code, got.total ?? 0, got.lines ?? []) : [];
     const n = (got.lines ?? []).reduce((s, l) => s + l.qty, 0);
     return (
-      <Animated.View entering={FadeIn.duration(90)} style={{ flex: 1, backgroundColor: ok ? GREEN : got.result === 'not ready' ? color.ink : color.red }}>
+      <Animated.View entering={FadeIn.duration(90)} style={{ flex: 1, backgroundColor: ok ? GREEN : got.result === 'not ready' || got.result === 'to pack' ? color.ink : color.red }}>
         <ScrollView contentContainerStyle={[page, { paddingTop: top + 24, paddingHorizontal: gutter, paddingBottom: 20, gap: 14, flexGrow: 1 }]}>
-          <Glyph name={ok ? 'check' : 'close'} c={color.paper} size={84} w={3} />
+          <Glyph name={ok || got.result === 'to pack' ? 'check' : 'close'} c={color.paper} size={84} w={3} />
           <Txt v="display" c={color.paper} accessibilityLiveRegion="assertive" style={{ fontSize: 52, lineHeight: 54 }}>{title}</Txt>
           <Txt v="title" c={color.paper}>{note}</Txt>
           {spot.length > 0 && (
@@ -75,7 +85,13 @@ export default function Door() {
           {ok && n > 0 && <Txt c={color.paper}>{plural(n, 'item')} on this pass.</Txt>}
         </ScrollView>
         <View style={{ paddingHorizontal: gutter, paddingBottom: 14 }}>
-          <View style={page}><Button tone="yellow" label="Next person" onPress={() => setGot(null)} style={{ minHeight: 68 }} /></View>
+          <View style={[page, { gap: 10 }]}>
+            {!live && got.result === 'other store' && got.storeId && (
+              <Button label={`Work at ${store(got.storeId).name} instead`} tone="ink" onPress={() => { useStaff.setState({ storeId: got.storeId }); say(`This phone now works at ${store(got.storeId!).name}`); setGot(null); }} />
+            )}
+            {got.result === 'to pack' && <Button label="Open the order" onPress={() => { const c = got.code; setGot(null); router.push(`/order/${c}`); }} />}
+            <Button tone="yellow" label="Next person" onPress={() => setGot(null)} style={{ minHeight: 68 }} />
+          </View>
         </View>
       </Animated.View>
     );

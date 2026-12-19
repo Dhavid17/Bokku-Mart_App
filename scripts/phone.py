@@ -92,4 +92,37 @@ tap('Today', exact=True); see('app orders'); shot('today'); time.sleep(15)
 n = adb('shell', 'dumpsys', 'notification', '--noredact'); assert 'New order to pack' in n, 'no new order notification'; print('  new order notification is on the phone')
 tap('Door', exact=True); tap('Turn on the camera'); time.sleep(1); tap('While using the app'); time.sleep(4); shot('door')
 alive(STAFF)
+
+print('Both apps on one phone')
+def view(link): adb('shell', f"am start -a android.intent.action.VIEW -d '{link}'"); time.sleep(3)
+tap('Pack', exact=False); view('bokkumart://'); time.sleep(2)
+tap('Shop', exact=True); tap('Search, or paste'); tap('Try the example'); tap('Add 4 items'); see('items from')
+for _ in range(6):
+    if find('Pack it for me'): break
+    adb('shell', 'input', 'swipe', '500', '1500', '500', '700', '250'); time.sleep(1)
+tap('Pack it for me'); tap('Pay and pack it'); see('Your shopping is being packed'); shot('collect')
+for _ in range(4):
+    if find('Send to the staff app'): break
+    adb('shell', 'input', 'swipe', '500', '1500', '500', '900', '250'); time.sleep(1)
+tap('Send to the staff app'); see('New order to pack'); shot('handover')
+tap('Open the order'); see('New shopper'); tap('Start packing'); see('It is finished'); shot('neworder'); alive(STAFF)
+
+print('Nearest store')
+adb('emu', 'geo', 'fix', '3.983', '6.584', check=False); view('bokkumart://'); tap('Done', exact=True) if find('Done', True) else None
+tap('Shop', exact=True); tap('Change store'); tap('Find the nearest one'); time.sleep(2)
+if find('While using the app'): tap('While using the app')
+for _ in range(4): adb('emu', 'geo', 'fix', '3.983', '6.584', check=False); time.sleep(2)
+see('about', wait=40); shot('nearest'); tap('Close', exact=True)
+
+print('Price alert while the app is closed')
+view('bokkumart://product/rice5'); see('Long grain rice')
+for _ in range(4):
+    if find('8,450'): break
+    adb('shell', 'input', 'swipe', '500', '1500', '500', '800', '250'); time.sleep(1)
+tap('8,450'); time.sleep(2); adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
+for _ in range(36):
+    if 'Long grain rice is now' in adb('shell', 'dumpsys', 'notification', '--noredact'): print('  price alert arrived'); break
+    time.sleep(5)
+else: logs(); raise SystemExit('the price alert never came')
+view('bokkumart://product/rice5'); time.sleep(4); see('8,450'); shot('newprice'); alive(SHOP)
 print('Both apps ran with no crash.')

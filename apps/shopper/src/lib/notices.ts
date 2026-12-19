@@ -54,12 +54,17 @@ export function book(list: Notice[]): Promise<void> {
   if (!on) return Promise.resolve();
   queue = queue.then(async () => {
     if (!(await Notifications.getPermissionsAsync()).granted) return;
-    await Notifications.cancelAllScheduledNotificationsAsync();
+    for (const r of await Notifications.getAllScheduledNotificationsAsync()) {
+      const at = Number(r.content.data?.at);
+      // Android can be a few minutes late. An order message that is due but not shown yet must survive.
+      if (r.content.data?.kind === 'orders' && at && at <= Date.now()) continue;
+      await Notifications.cancelScheduledNotificationAsync(r.identifier);
+    }
     for (const n of list) {
       if (n.at <= Date.now() + 1000) continue;
       await Notifications.scheduleNotificationAsync({
         identifier: n.id,
-        content: { title: n.title, body: n.body, data: { url: n.url } },
+        content: { title: n.title, body: n.body, data: { url: n.url, at: n.at, kind: n.kind } },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: n.at, channelId: channel(n.kind) },
       });
     }

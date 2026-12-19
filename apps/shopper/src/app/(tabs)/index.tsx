@@ -101,7 +101,7 @@ export default function Shop() {
             <Txt v="title" c={color.paper}>Cooking for people?</Txt>
             <Txt c={color.paper}>Pick a meal. We count the packs.</Txt>
           </View>
-          {['tomato', 'rice5', 'oil1'].map((id) => { const p = product(id); return <Pack key={id} kind={p.kind} tone={p.tone} label={p.label} size={62} />; })}
+          {['rice5', 'oil1'].map((id) => { const p = product(id); return <Pack key={id} kind={p.kind} tone={p.tone} label={p.label} size={62} />; })}
         </Press>
         {aisles.map((a) => (
           <View key={a.id} onLayout={(e) => { spots.current[a.id] = e.nativeEvent.layout.y; }} style={s.aisle}>

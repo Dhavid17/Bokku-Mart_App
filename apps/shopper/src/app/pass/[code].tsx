@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { product } from '@bokku/shared/catalog';
@@ -10,6 +10,7 @@ import { useApp } from '@/state/store';
 import { Button, Gap, IconButton, Press, Price, Row, Txt } from '@bokku/shared/kit';
 import { ask, live as onServer } from '@bokku/shared/server';
 import { PASS_LASTS, writePass } from '@bokku/shared/pass';
+import { go } from '@/lib/go';
 import { loadOrders } from '@/lib/sync';
 import { Qr } from '@bokku/shared/qr';
 import { maxWidth, usePage } from '@/ui/shelf';
@@ -58,6 +59,9 @@ export default function Pass() {
       say(`Bring the ${product(id).short} to any store for your money back`);
     } catch (e) { say(e instanceof Error ? e.message : 'That did not go through. Try again.'); }
   };
+  const qr = order.token ?? writePass({ code: order.code, storeId: order.storeId, mode: order.mode, at: order.at, lines: order.lines });
+  // Pitch mode: with one phone you cannot scan your own screen, so this hands the pass to the staff app.
+  const toStaff = () => Linking.openURL(`bokkustaff://scan?p=${encodeURIComponent(qr)}`).catch(() => say('Install the Bokku Staff app on this phone first'));
   const title = !live
     ? new Date(order.at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
     : collect ? (ready ? 'Ready. Come and collect' : 'Your shopping is being packed') : 'Paid. Show this at the door';
@@ -74,10 +78,16 @@ export default function Pass() {
           </Txt>
           {live && (
             <View style={s.code}>
-              <Qr value={order.token ?? writePass({ code: order.code, storeId: order.storeId, mode: order.mode, at: order.at, lines: order.lines })} size={Math.min(page - gutter * 2 - 60, 270)} />
+              <Qr value={qr} size={Math.min(page - gutter * 2 - 60, 270)} />
               <Txt v="display" style={{ letterSpacing: 5, marginTop: 2 }} accessibilityLabel={order.code.split('').join(' ')}>{order.code}</Txt>
               {!order.status && <Txt v="small" c={color.inkSoft}>Demo pass, nothing was charged</Txt>}
             </View>
+          )}
+          {live && !onServer && Platform.OS !== 'web' && (
+            <>
+              <Gap h={14} />
+              <Button label={collect ? 'Send to the staff app' : 'Show it in the staff app'} onPress={toStaff} />
+            </>
           )}
           <Gap h={22} />
           <Row style={{ justifyContent: 'space-between' }}>
@@ -112,8 +122,8 @@ export default function Pass() {
           })}
           <Gap h={22} />
           {live
-            ? <Button tone="ink" label="Done" onPress={() => router.replace('/')} />
-            : <Button label="Buy all of this again" onPress={() => { addMany(order.lines, `${plural(n, 'item')} in your basket`); router.navigate('/basket'); }} />}
+            ? <Button tone="ink" label="Done" onPress={() => go('/')} />
+            : <Button label="Buy all of this again" onPress={() => { addMany(order.lines, `${plural(n, 'item')} in your basket`); go('/basket'); }} />}
         </View>
       </ScrollView>
     </View>

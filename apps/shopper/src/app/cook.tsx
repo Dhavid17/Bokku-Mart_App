@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -9,6 +8,7 @@ import { plural } from '@bokku/shared/money';
 import { Pack } from '@bokku/shared/pack';
 import { color } from '@bokku/shared/theme';
 import { meals, shopFor } from '@/data/meals';
+import { go } from '@/lib/go';
 import { isLow } from '@/lib/refill';
 import { useApp, useForecast } from '@/state/store';
 import { Page } from '@/ui/page';
@@ -33,7 +33,7 @@ export default function Cook() {
       title="Cook for people"
       dock={
         <Button label={take.length ? `Add ${plural(take.length, 'item')}` : 'Nothing to buy'} price={take.length ? cost : undefined} disabled={!take.length}
-          onPress={() => { done(); addMany(take.map(({ id, qty }) => ({ id, qty })), `${plural(take.length, 'item')} for ${meal.name.toLowerCase()} in your basket`); router.navigate('/basket'); }} />
+          onPress={() => { done(); addMany(take.map(({ id, qty }) => ({ id, qty })), `${plural(take.length, 'item')} for ${meal.name.toLowerCase()} in your basket`); go('/basket'); }} />
       }
     >
       <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

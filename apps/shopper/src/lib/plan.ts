@@ -1,6 +1,7 @@
 import { product } from '@bokku/shared/catalog';
 import { count, total, type Basket } from '@bokku/shared/budget';
 import { listWords, naira, plural } from '@bokku/shared/money';
+import { store } from '@bokku/shared/stores';
 import { nextReminder, type Forecast, type Order } from './refill.ts';
 
 export type Kind = 'orders' | 'offers' | 'refills';
@@ -21,7 +22,14 @@ export function settle(t: number): number {
   return Math.round(midnight + (h >= 21 ? DAY : 0) + 8.5 * HOUR);
 }
 
+/** How long an alert takes to come true in pitch mode. */
+export const PITCH_WAIT = MIN;
+
+export const backNotice = (id: string, storeId: string) => ({ kind: 'offers' as const, url: `/product/${id}`, title: `${product(id).name} is back`, body: `On the shelf now at ${store(storeId).name}.` });
+export const dropNotice = (id: string, price: number) => ({ kind: 'offers' as const, url: `/product/${id}`, title: `${product(id).name} is now ${naira(price)}`, body: 'You asked us to tell you at this price.' });
+
 type Facts = {
+  storeId?: string; bellFor?: Record<string, number>; drops?: Record<string, { at: number; below: number }>;
   basket: Basket; basketAt: number; orders: Order[]; forecast: Forecast[]; wants: Wants; live: boolean;
 };
 
@@ -42,6 +50,8 @@ export function plan(f: Facts, now: number): Notice[] {
       add({ id: 'basket.2', at: Math.max(settle(f.basketAt + 22 * HOUR), first + 12 * HOUR), kind: 'offers', url: '/basket',
         title: 'Your basket is still here', body: `${plural(n, 'item')} waiting for you. Doors close 9pm.` });
     }
+    for (const [id, at] of Object.entries(f.bellFor ?? {})) add({ id: `back.${id}`, at: at + PITCH_WAIT, ...backNotice(id, f.storeId ?? '') });
+    for (const [id, d] of Object.entries(f.drops ?? {})) add({ id: `drop.${id}`, at: d.at, ...dropNotice(id, d.below) });
     for (const o of f.orders) {
       const url = `/pass/${o.code}`;
       if (o.mode === 'aisle') {

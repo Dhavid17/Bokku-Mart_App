@@ -19,6 +19,8 @@ function Item({ p, width, ticket, note }: { p: Product; width: number; ticket: s
   const add = useApp((s) => s.add);
   const level = useApp((s) => s.stock[p.id] ?? 'plenty');
   const gone = level === 'none';
+  // Redraws this ticket when its price drops.
+  useApp((s) => s.prices[p.id]);
   return (
     <View style={{ width }}>
       <Press

@@ -1,6 +1,6 @@
 import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
-import { router, Stack } from 'expo-router';
+import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -9,7 +9,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { fonts as fontFiles } from '@bokku/shared/fonts';
 import { live, server } from '@bokku/shared/server';
-import { book, checkWatches, register, safeUrl } from '@/lib/notices';
+import { book, checkWatches, register, safeUrl, tell } from '@/lib/notices';
+import { go } from '@/lib/go';
 import { plan } from '@/lib/plan';
 import { loadOrders, loadShelves, saveBasketSoon } from '@/lib/sync';
 import { forecast } from '@/lib/refill';
@@ -21,15 +22,16 @@ void SplashScreen.preventAutoHideAsync();
 
 // The automations, all in one place. They run when the app opens, comes back, or leaves the screen.
 function useAutomations(ready: boolean) {
-  const { orders, rules, settings, watches, basket, basketAt, wants, greeted, storeId } = useApp();
+  const { orders, rules, settings, watches, basket, basketAt, wants, greeted, storeId, bellFor, drops } = useApp();
 
   useEffect(() => {
     if (!ready) return;
     const run = () => {
       const s = useApp.getState();
+      s.settlePitch();
       s.arrive(s.planned);
       s.runAutoAdd();
-      void checkWatches(s.watches, (id, n) => { s.watch(id, null); s.post(n); });
+      if (live) void checkWatches(s.watches, (id, n) => { s.watch(id, null); s.post(n); });
       void loadShelves();
       void loadOrders();
     };
@@ -43,12 +45,22 @@ function useAutomations(ready: boolean) {
     if (!ready || !greeted) return;
     const t = setTimeout(() => {
       const now = Date.now();
-      const next = plan({ basket, basketAt, orders, wants, live, forecast: forecast(orders, rules, now) }, now);
+      const next = plan({ basket, basketAt, orders, wants, live, storeId, bellFor, drops, forecast: forecast(orders, rules, now) }, now);
       useApp.getState().arrive(next);
       void book(next);
     }, 400);
     return () => clearTimeout(t);
-  }, [ready, greeted, orders, rules, basket, basketAt, wants, watches]);
+  }, [ready, greeted, orders, rules, basket, basketAt, wants, watches, bellFor, drops, storeId]);
+
+  // The phone's own alarm shows the message. This makes the shelf and the price agree with it.
+  useEffect(() => {
+    if (!ready || live) return;
+    const t = setInterval(() => {
+      if (AppState.currentState !== 'active' && Platform.OS !== 'web') return;
+      for (const n of useApp.getState().settlePitch()) { useApp.getState().say(n.title); void tell(n); }
+    }, 3000);
+    return () => clearInterval(t);
+  }, [ready]);
 
   useEffect(() => { if (ready) saveBasketSoon(); }, [ready, basket, storeId]);
 
@@ -64,7 +76,7 @@ function useAutomations(ready: boolean) {
     if (!ready || Platform.OS === 'web') return;
     const follow = (r: Notifications.NotificationResponse | null) => {
       const url = safeUrl(r?.notification.request.content.data?.url);
-      if (url) router.push(url as '/refill');
+      if (url) go(url);
     };
     follow(Notifications.getLastNotificationResponse());
     const sub = Notifications.addNotificationResponseReceivedListener(follow);

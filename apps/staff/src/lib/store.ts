@@ -2,7 +2,8 @@ import { create } from 'zustand';
 
 import { ask, live } from '@bokku/shared/server';
 import { product } from '@bokku/shared/catalog';
-import { checkPitch, moneyBack } from './rules';
+import { readPass } from '@bokku/shared/pass';
+import { checkPitch, jobFrom, moneyBack } from './rules';
 import { sampleJobs, sampleNewJob } from './sample';
 import type { Check, Job, LineState, Today } from './types';
 
@@ -12,6 +13,9 @@ type State = {
   used: Record<string, number>;
   checks: { result: Check['result']; at: number }[];
   finished: string[];
+  // A pass handed over by the shopper app on this same phone. Pitch mode only.
+  incoming: string | null;
+  learned: Record<string, string>;
   loading: boolean;
   problem: string;
   toast: { text: string; key: number } | null;
@@ -35,6 +39,8 @@ export const useStaff = create<State>()((set, get) => {
     used: {},
     checks: [],
     finished: live ? [] : ['evap'],
+    incoming: null,
+    learned: {},
     loading: live,
     problem: '',
     toast: null,
@@ -78,6 +84,11 @@ export const useStaff = create<State>()((set, get) => {
       const s = get();
       const r = live ? await ask<Check>('staff_check', { p_pass: text.trim() }) : checkPitch(text, s.storeId, s.used, s.jobs, Date.now());
       const now = Date.now();
+      if (r.result === 'to pack') {
+        const job = jobFrom(readPass(text)!, now);
+        set((x) => ({ jobs: [...x.jobs, job] }));
+        return r;
+      }
       set((x) => ({ checks: [{ result: r.result, at: now }, ...x.checks].slice(0, 200) }));
       if (!live && r.result === 'ok') {
         const code = /^PITCH1\.([^.]+)/.exec(text.trim())?.[1] ?? text.trim().toUpperCase();

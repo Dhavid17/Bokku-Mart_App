@@ -9,7 +9,7 @@ import { Button, Gap, Press, Price, Row, Txt } from '@bokku/shared/kit';
 import { digits, plural } from '@bokku/shared/money';
 import { Pack } from '@bokku/shared/pack';
 import { ask, live, server } from '@bokku/shared/server';
-import { store } from '@bokku/shared/stores';
+import { store, stores } from '@bokku/shared/stores';
 import { color } from '@bokku/shared/theme';
 import { useStaff } from '@/lib/store';
 import type { Role, Today } from '@/lib/types';
@@ -99,6 +99,19 @@ export default function TodayTab() {
             </View>
           )}
         </>
+      )}
+      {!live && (
+        <View style={{ marginTop: 28 }}>
+          <Txt v="title" accessibilityRole="header">This phone works at</Txt>
+          <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+            {stores.map((x) => (
+              <Press key={x.id} accessibilityRole="radio" aria-checked={x.id === storeId} accessibilityState={{ checked: x.id === storeId }} onPress={() => { useStaff.setState({ storeId: x.id }); done(); }}
+                style={{ minHeight: 46, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 12, backgroundColor: x.id === storeId ? color.ink : color.wall }}>
+                <Txt v="strong" c={x.id === storeId ? color.paper : color.ink}>{x.name}</Txt>
+              </Press>
+            ))}
+          </View>
+        </View>
       )}
       {live && <><Gap h={30} /><Button tone="quiet" label="Sign out" onPress={() => void server?.auth.signOut()} /></>}
     </Frame>
