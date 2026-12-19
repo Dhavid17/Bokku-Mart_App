@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
 import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withTiming, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -39,6 +39,7 @@ export function Panel() {
 
   useEffect(() => {
     x.value = withTiming(0, ease);
+    if (Platform.OS === 'web') return;
     const b = BackHandler.addEventListener('hardwareBackPress', () => { close(); return true; });
     return () => b.remove();
   }, []);

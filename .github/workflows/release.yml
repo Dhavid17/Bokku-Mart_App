@@ -59,7 +59,9 @@ jobs:
           "$T/aapt2" dump xmltree "$A" --file AndroidManifest.xml | grep -E 'allowBackup|usesCleartextTraffic' 
           ls -lh "$RUNNER_TEMP/out"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: "apk-${{ matrix.app }}", path: "${{ runner.temp }}/out/*.apk", retention-days: 60 }
+        with: { name: "apk-${{ matrix.app }}", path: "${{ runner.temp }}/out/bokku-${{ matrix.app }}.apk", retention-days: 60 }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "test-only-${{ matrix.app }}", path: "${{ runner.temp }}/out/*-emulator.apk", retention-days: 7 }
   phone:
     needs: build
     permissions: { contents: read, actions: read }
@@ -76,7 +78,7 @@ jobs:
         with: { pattern: apk-*, path: apks, merge-multiple: true }
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          cd apks && rm -f ./*-emulator.apk && sha256sum ./*.apk > sha256.txt
+          cd apks && sha256sum ./*.apk > sha256.txt
           cat > notes.md <<'N'
           Two Android apps for the pitch. Both run with sample data and no server.
 

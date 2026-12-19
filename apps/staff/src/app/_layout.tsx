@@ -20,8 +20,8 @@ import { page } from '@/ui/frame';
 void SplashScreen.preventAutoHideAsync();
 
 function Toast() {
-  const { top, bottom } = useSafeAreaInsets();
-  // At the door the bottom of the screen is the button, so messages go to the top.
+  const { bottom } = useSafeAreaInsets();
+  // At the door, messages sit above the buttons and never cover the answer.
   const door = usePathname() === '/door';
   const toast = useStaff((s) => s.toast);
   useEffect(() => {
@@ -31,7 +31,7 @@ function Toast() {
   }, [toast?.key]);
   if (!toast) return null;
   return (
-    <View style={{ position: 'absolute', left: gutter, right: gutter, ...(door ? { top: top + 60 } : { bottom: bottom + 92 }), alignItems: 'center', pointerEvents: 'none' }}>
+    <View style={{ position: 'absolute', left: gutter, right: gutter, bottom: bottom + (door ? 240 : 92), alignItems: 'center', pointerEvents: 'none' }}>
       <Animated.View key={toast.key} entering={FadeInDown.duration(200)} exiting={FadeOutDown.duration(150)} accessibilityLiveRegion="polite" style={[{ backgroundColor: color.ink, borderRadius: 14, paddingHorizontal: 18, paddingVertical: 15, width: '100%', maxWidth: 540 }, lift]}>
         <Txt v="strong" c={color.paper}>{toast.text}</Txt>
       </Animated.View>

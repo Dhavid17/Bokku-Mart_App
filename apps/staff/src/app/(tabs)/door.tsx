@@ -48,6 +48,7 @@ export default function Door() {
     setBusy(true);
     try {
       const r = await check(text);
+      useStaff.setState({ toast: null });
       if (r.result === 'ok') done(); else thud();
       setGot({ ...r, code: readPass(text)?.code ?? text.slice(0, 6).toUpperCase() });
       setTyped('');

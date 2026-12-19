@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -47,6 +47,7 @@ export function Search() {
     return () => clearTimeout(t);
   }, []);
   useEffect(() => {
+    if (Platform.OS === 'web') return;
     const b = BackHandler.addEventListener('hardwareBackPress', () => { close(); return true; });
     return () => b.remove();
   }, []);
