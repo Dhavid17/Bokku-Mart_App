@@ -51,7 +51,7 @@ jobs:
       - run: npm ci
       - name: Throwaway secrets for this run only
         run: |
-          KEY="$(openssl rand -hex 24)"
+          KEY="$(openssl rand -hex 24)"; echo "::add-mask::$KEY"
           printf 'PAYSTACK_SECRET_KEY=%s\nCRON_SECRET=%s\nEXPO_ACCESS_TOKEN=%s\nALLOWED_ORIGINS=https://shop.example\n' "$KEY" "$(openssl rand -hex 24)" "$(openssl rand -hex 24)" > supabase/functions/.env
           echo "PAYSTACK_SECRET_KEY=$KEY" >> "$GITHUB_ENV"
       - name: Start a real Supabase
