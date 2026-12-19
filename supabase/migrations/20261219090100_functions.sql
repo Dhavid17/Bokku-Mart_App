@@ -308,7 +308,7 @@ end $$;
 -- A swap never costs the shopper more. If it is cheaper, they get the difference back.
 create function public.staff_ready(p_order uuid, p_bags int) returns int
 language plpgsql security definer set search_path = '' as $$
-declare s public.staff := app.need_staff(array['packer', 'manager']); o public.orders; back int; missing int;
+declare s public.staff := app.need_staff(array['packer', 'manager']); o public.orders; back int;
 begin
   select * into o from public.orders where id = p_order and store_id = s.store_id and status = 'packing' and packer = s.user_id for update;
   if o.id is null then perform app.fail(404, 'This order is not yours to pack.'); end if;
@@ -317,8 +317,8 @@ begin
     perform app.fail(409, 'Some items are not packed yet.');
   end if;
   select coalesce(sum(case l.state when 'missing' then l.price * l.qty
-      when 'swapped' then greatest(0, l.price - x.price) * l.qty else 0 end), 0), count(*) filter (where l.state = 'missing')
-    into back, missing from public.order_lines l left join public.products x on x.id = l.swap_id where l.order_id = p_order;
+      when 'swapped' then greatest(0, l.price - x.price) * l.qty else 0 end), 0)
+    into back from public.order_lines l left join public.products x on x.id = l.swap_id where l.order_id = p_order;
   update public.orders set status = 'ready', ready_at = now(), bags = p_bags, give_back = back where id = p_order;
   perform app.tell(o.user_id, 'order', 'Your shopping is ready',
     p_bags || case when p_bags = 1 then ' bag' else ' bags' end || ' waiting for you.'
