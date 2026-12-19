@@ -1,0 +1,75 @@
+project_id = "bokku-mart"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 200
+
+[db]
+port = 54322
+major_version = 17
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[studio]
+enabled = false
+
+[inbucket]
+enabled = true
+port = 54324
+
+[storage]
+enabled = true
+file_size_limit = "3MiB"
+
+[auth]
+enabled = true
+site_url = "bokkumart://"
+additional_redirect_urls = ["bokkumart://confirm", "bokkustaff://confirm"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+enable_signup = true
+enable_anonymous_sign_ins = false
+minimum_password_length = 10
+password_requirements = "letters_digits"
+
+[auth.rate_limit]
+email_sent = 100
+sign_in_sign_ups = 30
+token_verifications = 30
+token_refresh = 150
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = true
+secure_password_change = true
+max_frequency = "60s"
+otp_length = 6
+otp_expiry = 1800
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+[functions.pay-start]
+verify_jwt = true
+[functions.return-photo]
+verify_jwt = true
+# These two check their own signature or secret.
+[functions.paystack-webhook]
+verify_jwt = false
+[functions.push]
+verify_jwt = false
+
+[auth.email.template.confirmation]
+subject = "Your Bokku Mart code"
+content_path = "./supabase/templates/confirm.html"
+[auth.email.template.recovery]
+subject = "Your Bokku Mart password code"
+content_path = "./supabase/templates/reset.html"

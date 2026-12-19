@@ -1,0 +1,23 @@
+{
+  "name": "@bokku/shared",
+  "version": "1.0.0",
+  "private": true,
+  "exports": {
+    "./catalog": "./src/catalog.ts",
+    "./stores": "./src/stores.ts",
+    "./money": "./src/money.ts",
+    "./budget": "./src/budget.ts",
+    "./pass": "./src/pass.ts",
+    "./feel": "./src/feel.ts",
+    "./theme": "./src/theme.ts",
+    "./fonts": "./src/fonts.ts",
+    "./session": "./src/session.ts",
+    "./server": "./src/server.ts",
+    "./kit": "./src/kit.tsx",
+    "./pack": "./src/pack.tsx",
+    "./qr": "./src/qr.tsx",
+    "./meter": "./src/meter.tsx",
+    "./auth": "./src/auth.tsx"
+  },
+  "type": "module"
+}

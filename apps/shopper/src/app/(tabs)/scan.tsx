@@ -1,0 +1,161 @@
+import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
+import { router, useIsFocused } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useRef, useState } from 'react';
+import { Linking, Platform, StyleSheet, TextInput, View } from 'react-native';
+import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { product, productByBarcode, type Product } from '@bokku/shared/catalog';
+import { count, total } from '@bokku/shared/budget';
+import { done } from '@bokku/shared/feel';
+import { plural } from '@bokku/shared/money';
+import { useApp, useUi } from '@/state/store';
+import { Button, Glyph, Press, Price, Row, Stepper, Txt } from '@bokku/shared/kit';
+import { Meter } from '@bokku/shared/meter';
+import { Pack } from '@bokku/shared/pack';
+import { barShrink, useFoot } from '@/ui/screen';
+import { maxWidth } from '@/ui/shelf';
+import { color, font, gutter } from '@bokku/shared/theme';
+
+const tryThese = ['bread', 'rice5', 'milkpowder'];
+
+export default function Scan() {
+  const { top } = useSafeAreaInsets();
+  const under = useFoot();
+  const focused = useIsFocused();
+  const { basket, budget, add, setQty } = useApp();
+  const typing = useUi((u) => u.typing);
+  const [permission, ask] = useCameraPermissions();
+  const [last, setLast] = useState<Product | null>(null);
+  const [unknown, setUnknown] = useState('');
+  const [typed, setTyped] = useState<string | null>(null);
+  const seen = useRef({ code: '', at: 0 });
+
+  useEffect(() => { if (focused) barShrink.value = 0; }, [focused]);
+  useEffect(() => { if (typing) setTyped(''); }, [typing]);
+
+  const take = (code: string) => {
+    const p = productByBarcode(code);
+    setUnknown(p ? '' : code);
+    if (!p) return;
+    done();
+    add(p.id);
+    setLast(p);
+  };
+  const onScan = ({ data }: BarcodeScanningResult) => {
+    const now = Date.now();
+    // The camera reports the same label many times a second. Count it once every two seconds.
+    if (data === seen.current.code && now - seen.current.at < 2000) { seen.current.at = now; return; }
+    seen.current = { code: data, at: now };
+    take(data);
+  };
+
+  const camera = Platform.OS !== 'web' && permission?.granted;
+  const n = count(basket);
+  const qty = last ? basket[last.id] ?? 0 : 0;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: color.ink }}>
+      {focused && <StatusBar style="light" />}
+      {camera && focused && (
+        <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128'] }} onBarcodeScanned={onScan} />
+      )}
+      <View style={[s.page, { paddingTop: top + 18, flex: 1 }]}>
+        {camera ? (
+          <>
+            <Txt v="title" c={color.paper} style={s.onCamera}>Point at the barcode</Txt>
+            <View style={s.window}>
+              <View style={[s.corner, { left: 0, top: 0, borderLeftWidth: 5, borderTopWidth: 5, borderTopLeftRadius: 16 }]} />
+              <View style={[s.corner, { right: 0, top: 0, borderRightWidth: 5, borderTopWidth: 5, borderTopRightRadius: 16 }]} />
+              <View style={[s.corner, { left: 0, bottom: 0, borderLeftWidth: 5, borderBottomWidth: 5, borderBottomLeftRadius: 16 }]} />
+              <View style={[s.corner, { right: 0, bottom: 0, borderRightWidth: 5, borderBottomWidth: 5, borderBottomRightRadius: 16 }]} />
+            </View>
+          </>
+        ) : (
+          <View style={{ paddingHorizontal: gutter, flex: 1, justifyContent: 'center', gap: 16 }}>
+            <Txt v="display" c={color.paper}>Scan as you shop, skip the queue</Txt>
+            {Platform.OS === 'web' ? (
+              <Txt c={color.paper}>The camera works on the phone app. Tap a pack to try it here.</Txt>
+            ) : (
+              <>
+                <Txt c={color.paper}>We use the camera only to read barcodes. No photos are kept.</Txt>
+                <Button
+                  tone="yellow"
+                  label={permission && !permission.canAskAgain ? 'Open phone settings' : 'Turn on the camera'}
+                  onPress={() => (permission && !permission.canAskAgain ? Linking.openSettings() : ask())}
+                />
+                <Txt c={color.paper}>Or tap a pack to try it.</Txt>
+              </>
+            )}
+            <Row style={{ justifyContent: 'space-between' }}>
+              {tryThese.map((id) => {
+                const p = product(id);
+                return (
+                  <Press key={id} dip={0.92} accessibilityLabel={`Scan ${p.short}`} onPress={() => take(p.barcode)}>
+                    <Pack kind={p.kind} tone={p.tone} label={p.label} size={100} />
+                  </Press>
+                );
+              })}
+            </Row>
+          </View>
+        )}
+      </View>
+
+      <View style={[s.sheet, { paddingBottom: under }]}>
+        <View style={s.page}>
+          {typed !== null ? (
+            <Row style={{ gap: 10, paddingHorizontal: gutter }}>
+              <TextInput
+                autoFocus
+                value={typed}
+                onChangeText={(t) => setTyped(t.replace(/\D/g, '').slice(0, 13))}
+                keyboardType="number-pad"
+                placeholder="Number under the barcode"
+                placeholderTextColor={color.inkSoft}
+                accessibilityLabel="Barcode number"
+                style={s.input}
+              />
+              <Button tone="ink" label={typed ? 'Add' : 'Cancel'} onPress={() => { if (typed) take(typed); setTyped(null); }} />
+            </Row>
+          ) : last && qty > 0 ? (
+            <Animated.View key={last.id} entering={FadeIn.duration(140)} style={s.last}>
+              <Animated.View entering={ZoomIn.duration(200)}><Pack kind={last.kind} tone={last.tone} label={last.label} size={60} middle /></Animated.View>
+              <View style={{ flex: 1 }}>
+                <Txt v="strong" numberOfLines={1}>{last.name}</Txt>
+                <Price n={last.price} size={25} />
+              </View>
+              <Stepper qty={qty} name={last.short} onChange={(q) => setQty(last.id, q)} />
+            </Animated.View>
+          ) : (
+            <Press dip={0.98} onPress={() => setTyped('')} style={{ paddingHorizontal: gutter, minHeight: 44, justifyContent: 'center' }}>
+              <Txt v="strong" style={{ textDecorationLine: 'underline' }}>Barcode torn? Type the number</Txt>
+            </Press>
+          )}
+          {!!unknown && typed === null && (
+            <Txt v="small" c={color.red} style={{ paddingHorizontal: gutter, marginTop: 4 }}>Barcode {unknown} is not on our list. Ask at the till for this one.</Txt>
+          )}
+          {!!budget && <View style={{ paddingHorizontal: gutter, marginTop: 12 }}><Meter spent={total(basket)} budget={budget} /></View>}
+          {n > 0 && (
+            <Press accessibilityLabel={`Basket, ${plural(n, 'item')}`} onPress={() => router.navigate('/basket')} style={s.sum}>
+              <Txt v="head" c={color.paper} style={{ flex: 1 }}>{plural(n, 'item')}</Txt>
+              <Price n={total(basket)} size={30} c={color.yellow} />
+              <View style={{ transform: [{ rotate: '180deg' }] }}><Glyph name="back" c={color.paper} /></View>
+            </Press>
+          )}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  page: { width: '100%', maxWidth, alignSelf: 'center' },
+  onCamera: { paddingHorizontal: gutter, textAlign: 'center', textShadowColor: 'rgba(11,26,94,0.8)', textShadowRadius: 10 },
+  window: { flex: 1, maxHeight: 210, marginHorizontal: 44, marginTop: 44 },
+  corner: { position: 'absolute', width: 44, height: 44, borderColor: color.yellow },
+  sheet: { backgroundColor: color.yellow, paddingTop: 14 },
+  last: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: gutter },
+  input: { flex: 1, minWidth: 0, height: 56, borderRadius: 14, backgroundColor: color.paper, paddingHorizontal: 16, fontFamily: font.semi, fontSize: 17, color: color.ink },
+  sum: { marginHorizontal: gutter, marginTop: 12, backgroundColor: color.ink, borderRadius: 14, minHeight: 56, paddingLeft: 20, paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
+});

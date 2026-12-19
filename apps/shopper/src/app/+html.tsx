@@ -1,0 +1,39 @@
+import { ScrollViewStyleReset, useServerDocumentContext } from 'expo-router/html';
+import type { ReactNode } from 'react';
+
+const title = 'Bokku Mart app concept';
+const text = 'Know what is about to finish at home, scan as you shop, and walk out with a pass.';
+
+export default function Html({ children }: { children: ReactNode }) {
+  const { bodyAttributes, bodyNodes, htmlAttributes, headNodes } = useServerDocumentContext();
+  return (
+    <html lang="en-NG" {...htmlAttributes}>
+      <head>
+        <meta charSet="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <title>{title}</title>
+        <meta name="description" content={text} />
+        <meta name="theme-color" content="#FFEE01" />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={text} />
+        <meta property="og:image" content="/preview.png" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <ScrollViewStyleReset />
+        <style dangerouslySetInnerHTML={{ __html: css }} />
+        {headNodes}
+      </head>
+      <body {...bodyAttributes}>
+        {children}
+        {bodyNodes}
+      </body>
+    </html>
+  );
+}
+
+// svh keeps the tab bar above a phone browser's own toolbar.
+const css = `
+html, body, #root { height: 100svh; overflow-x: hidden; }
+body { background: #FFFFFF; }
+:focus { outline: none; }
+:focus-visible { outline: 3px solid #1A35C9 !important; outline-offset: 2px; box-shadow: 0 0 0 2px #FFFFFF; }
+`;

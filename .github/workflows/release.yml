@@ -1,0 +1,110 @@
+name: Release APK
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  EXPO_NO_TELEMETRY: '1'
+  NODE_ENV: production
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [shopper, staff]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --include=dev
+      - name: Signing key
+        env:
+          STORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          # Uses your own key when it is set. Otherwise makes a random one for this build only,
+          # never the public debug key that anyone could use to fake an update.
+          if [ -n "$STORE" ]; then printf %s "$STORE" | base64 -d > "$RUNNER_TEMP/key.jks"
+          else
+            PASS="$(openssl rand -hex 24)"; echo "::add-mask::$PASS"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/key.jks" -storepass "$PASS" -keypass "$PASS" -alias bokku -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Bokku Mart concept"
+          fi
+          echo "KEY_PASS=$PASS" >> "$GITHUB_ENV"
+      - name: Build
+        working-directory: apps/${{ matrix.app }}
+        run: |
+          CI=1 npx expo prebuild --platform android --no-install
+          cd android
+          build() { ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures="$1" \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/key.jks" -Pandroid.injected.signing.store.password="$KEY_PASS" \
+            -Pandroid.injected.signing.key.alias=bokku -Pandroid.injected.signing.key.password="$KEY_PASS"; }
+          mkdir -p "$RUNNER_TEMP/out"
+          build x86_64 && cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/bokku-${{ matrix.app }}-emulator.apk"
+          build arm64-v8a,armeabi-v7a && cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/bokku-${{ matrix.app }}.apk"
+      - name: Inspect the APK
+        run: |
+          T="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"; A="$RUNNER_TEMP/out/bokku-${{ matrix.app }}.apk"
+          "$T/apksigner" verify --print-certs "$A" | head -3
+          ! "$T/apksigner" verify --print-certs "$A" | grep -q 'CN=Android Debug'
+          "$T/aapt2" dump badging "$A" | grep -E "^package|targetSdk|uses-permission|native-code"
+          ! "$T/aapt2" dump badging "$A" | grep -q application-debuggable
+          "$T/aapt2" dump xmltree "$A" --file AndroidManifest.xml | grep -E 'allowBackup|usesCleartextTraffic' 
+          ls -lh "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "apk-${{ matrix.app }}", path: "${{ runner.temp }}/out/*.apk", retention-days: 7 }
+  phone:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: apk-*, path: apks, merge-multiple: true }
+      - name: Start a phone
+        run: |
+          M="$ANDROID_HOME/cmdline-tools/latest/bin"; I='system-images;android-35;google_apis;x86_64'
+          yes | "$M/sdkmanager" --licenses >/dev/null || true
+          "$M/sdkmanager" --install emulator platform-tools "$I" >/dev/null
+          echo no | "$M/avdmanager" create avd -n phone -k "$I" -d pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+          timeout 400 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+      - name: Use both apps like a person would
+        run: PATH="$ANDROID_HOME/platform-tools:$PATH" python3 scripts/phone.py apks shots
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: phone-shots, path: shots, retention-days: 7 }
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, phone]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: apk-*, path: apks, merge-multiple: true }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cd apks && rm -f ./*-emulator.apk && sha256sum ./*.apk > sha256.txt
+          cat > notes.md <<'N'
+          Two Android apps for the pitch. Both run with sample data and no server.
+
+          * bokku-shopper.apk is the app for shoppers
+          * bokku-staff.apk is the app for store staff
+
+          On the phone, open the file and allow installs from your browser when Android asks. If an older copy is installed, remove it first.
+
+          No money moves in this version. This is a concept and not an official Bokku Mart product.
+          N
+          gh release create "$GITHUB_REF_NAME" bokku-shopper.apk bokku-staff.apk sha256.txt --repo "$GITHUB_REPOSITORY" --title "Bokku Mart ${GITHUB_REF_NAME}" --notes-file notes.md

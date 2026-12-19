@@ -1,0 +1,31 @@
+{
+  "name": "bokku-mart",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "shopper": "npm start -w bokku-shopper",
+    "staff": "npm start -w bokku-staff",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm test --workspaces --if-present && node --test supabase/tests/*.unit.test.ts",
+    "test:db": "node --test supabase/tests/*.db.test.ts",
+    "test:stack": "node --test supabase/tests/*.stack.test.ts",
+    "seed": "node scripts/seed.ts",
+    "scan": "node scripts/scan.ts"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.90.0",
+    "@types/node": "^22.0.0",
+    "pg": "^8.16.0"
+  },
+  "type": "module",
+  "overrides": {
+    "css-what": "8.1.0",
+    "minimatch": "11.0.19"
+  }
+}
