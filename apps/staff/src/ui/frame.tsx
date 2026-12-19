@@ -10,7 +10,7 @@ export const page = { width: '100%', maxWidth, alignSelf: 'center' } as const;
 
 /** Staff pages: blue header, white floor, so nobody mistakes this for the shopper app. */
 export function Frame({ title, note, left, children, dock }: { title: string; note?: string; left?: ReactNode; children: ReactNode; dock?: ReactNode }) {
-  const { top } = useSafeAreaInsets();
+  const { top, bottom } = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: color.paper }}>
       <View style={{ backgroundColor: color.blue, paddingTop: top + 10, paddingBottom: 18, borderBottomWidth: 5, borderBottomColor: color.blueDeep }}>
@@ -23,7 +23,7 @@ export function Frame({ title, note, left, children, dock }: { title: string; no
       <ScrollView contentContainerStyle={{ paddingBottom: 28 }}>
         <View style={[page, { paddingHorizontal: gutter, paddingTop: 8 }]}>{children}</View>
       </ScrollView>
-      {!!dock && <View style={st.dock}><View style={page}>{dock}</View></View>}
+      {!!dock && <View style={[st.dock, { paddingBottom: Math.max(bottom, 10) }]}><View style={page}>{dock}</View></View>}
     </View>
   );
 }
