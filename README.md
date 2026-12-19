@@ -39,6 +39,8 @@ All of these run on GitHub after every push and once a week.
 
     git tag v1.0.1 && git push origin v1.0.1
 
+Or on GitHub open Releases, choose Draft a new release, type a new tag such as v1.0.1 and publish. The APK files are added about 40 minutes later.
+
 GitHub builds both APK files, installs them on an Android emulator, uses them, and publishes them only if nothing fails.
 Each build is signed with a new random key unless you add your own, so remove the old copy before you install a new one. To keep one key, add `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` to the repository secrets. The key name inside must be `bokku`. Keep a backup. If you lose it you cannot update the app.
 

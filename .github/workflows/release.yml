@@ -59,7 +59,7 @@ jobs:
           "$T/aapt2" dump xmltree "$A" --file AndroidManifest.xml | grep -E 'allowBackup|usesCleartextTraffic' 
           ls -lh "$RUNNER_TEMP/out"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: "apk-${{ matrix.app }}", path: "${{ runner.temp }}/out/*.apk", retention-days: 7 }
+        with: { name: "apk-${{ matrix.app }}", path: "${{ runner.temp }}/out/*.apk", retention-days: 60 }
   phone:
     needs: build
     permissions: { contents: read, actions: read }
@@ -87,4 +87,8 @@ jobs:
 
           No money moves in this version. This is a concept and not an official Bokku Mart product.
           N
-          gh release create "$GITHUB_REF_NAME" bokku-shopper.apk bokku-staff.apk sha256.txt --repo "$GITHUB_REPOSITORY" --title "Bokku Mart ${GITHUB_REF_NAME}" --notes-file notes.md
+          # Works whether the tag came from git or from the New release page on GitHub.
+          export GH_REPO="$GITHUB_REPOSITORY"
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Bokku Mart $GITHUB_REF_NAME" --notes-file notes.md
+          gh release edit "$GITHUB_REF_NAME" --title "Bokku Mart $GITHUB_REF_NAME" --notes-file notes.md
+          gh release upload "$GITHUB_REF_NAME" bokku-shopper.apk bokku-staff.apk sha256.txt --clobber
