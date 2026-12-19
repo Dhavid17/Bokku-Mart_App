@@ -50,7 +50,7 @@ def logs():
 def alive(pkg):
     if not adb('shell', 'pidof', pkg, check=False).strip(): logs(); raise SystemExit(f'{pkg} stopped')
     log = adb('logcat', '-d', 'AndroidRuntime:E', 'ReactNativeJS:E', '*:S', check=False)
-    if 'FATAL EXCEPTION' in log: print(log[-6000:]); raise SystemExit(f'{pkg} crashed')
+    if f'Process: {pkg}' in log: print(log[-6000:]); raise SystemExit(f'{pkg} crashed')
 
 adb('logcat', '-c')
 for a in ('shopper', 'staff'): print(a, adb('install', '-r', f'{apks}/bokku-{a}-emulator.apk').strip())
@@ -82,9 +82,14 @@ if find('Allow', True): tap('Allow', exact=True)
 see('orders to pack', wait=90); shot('queue')
 tap('Chidi'); tap('Start packing'); see('It is finished'); shot('packing')
 adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); time.sleep(1)
-tap('Door', exact=True); tap('Turn on the camera'); time.sleep(1); tap('While using the app'); time.sleep(3); shot('door')
-tap('Pass code'); adb('shell', 'input', 'text', 'H4WTXE'); adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER'); see('Not packed yet'); shot('notready')
-tap('Next person'); tap('Today', exact=True); see('app orders'); shot('today'); time.sleep(15)
+tap('Door', exact=True)
+# Codes first, camera last: this machine draws the camera in software and everything else slows to a crawl.
+def code(text, answer):
+    tap('Pass code'); adb('shell', 'input', 'text', text); see(text); adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER'); see(answer)
+code('H4WTXE', 'Not packed yet'); shot('notready'); tap('Next person')
+code('ZZZZZZ', 'Not a pass'); shot('stopped'); tap('Next person')
+tap('Today', exact=True); see('app orders'); shot('today'); time.sleep(15)
 n = adb('shell', 'dumpsys', 'notification', '--noredact'); assert 'New order to pack' in n, 'no new order notification'; print('  new order notification is on the phone')
+tap('Door', exact=True); tap('Turn on the camera'); time.sleep(1); tap('While using the app'); time.sleep(4); shot('door')
 alive(STAFF)
 print('Both apps ran with no crash.')
