@@ -23,6 +23,8 @@ jobs:
         with: { pattern: apk-*, path: apks, merge-multiple: true, run-id: "${{ inputs.run }}", github-token: "${{ github.token }}" }
       - name: Start a phone
         run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc "$ANDROID_HOME/ndk"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
           M="$ANDROID_HOME/cmdline-tools/latest/bin"; I='system-images;android-35;google_apis;x86_64'
           yes | "$M/sdkmanager" --licenses >/dev/null || true
           "$M/sdkmanager" --install emulator platform-tools "$I" >/dev/null
