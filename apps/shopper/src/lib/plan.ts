@@ -45,7 +45,8 @@ export function plan(f: Facts, now: number): Notice[] {
     for (const o of f.orders) {
       const url = `/pass/${o.code}`;
       if (o.mode === 'aisle') {
-        add({ id: `pass.${o.code}`, at: o.at + 20 * MIN, kind: 'orders', url, title: 'Your pass ends in 10 minutes', body: 'Head to the door when you are ready.' });
+        // Android may deliver this up to 11 minutes late, so it goes early and names no number.
+        add({ id: `pass.${o.code}`, at: o.at + 15 * MIN, kind: 'orders', url, title: 'Your pass ends soon', body: 'Head to the door when you are ready.' });
       } else {
         add({ id: `pack.${o.code}`, at: o.at + MIN, kind: 'orders', url, title: 'We are packing your order', body: 'We will tell you the moment it is ready.' });
         add({ id: `ready.${o.code}`, at: o.at + 3 * MIN, kind: 'orders', url, title: 'Your shopping is ready', body: `Show code ${o.code} when you come in.` });

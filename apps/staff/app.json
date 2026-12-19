@@ -22,7 +22,7 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": true,
+      "predictiveBackGestureEnabled": false,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
