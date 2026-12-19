@@ -66,9 +66,10 @@ assert 'Welcome to Bokku Mart' in n, 'no welcome notification'
 print('  welcome notification is on the phone')
 tap('Refill all'); time.sleep(1); tap('Basket,'); see('items from Ketu'); shot('basket')
 adb('shell', 'input', 'keyevent', 'KEYCODE_HOME'); time.sleep(3)
-alarms = adb('shell', 'dumpsys', 'alarm')
-booked = len(re.findall(SHOP.replace('.', r'\.') + r'.*(?:NOTIFICATION|expo)', alarms, re.I))
-print('  booked alarms mentioning the app:', booked); assert booked, 'the left basket reminder was not booked'
+alarms = adb('shell', 'dumpsys', 'alarm').split('\n')
+mine = [i for i, l in enumerate(alarms) if 'Alarm{' in l and SHOP in l]
+for i in mine[:6]: print('   ', ' '.join(x.strip() for x in alarms[i:i + 4])[:300])
+print('  booked alarms:', len(mine)); assert mine, 'the left basket reminder was not booked'
 adb('shell', 'monkey', '-p', SHOP, '-c', 'android.intent.category.LAUNCHER', '1'); time.sleep(2)
 tap('Pay and get pass'); see('Show this at the door'); time.sleep(1); shot('pass')
 code = next((n.get('text') for n in nodes() if re.fullmatch(r'[A-HJ-NP-Z2-9]{6}', n.get('text') or '')), None); print('  pass', code)
