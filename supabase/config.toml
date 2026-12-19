@@ -45,7 +45,7 @@ token_verifications = 30
 token_refresh = 150
 
 [auth.email]
-enable_signup = true
+enabled = true
 double_confirm_changes = true
 enable_confirmations = true
 secure_password_change = true

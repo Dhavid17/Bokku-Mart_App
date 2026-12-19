@@ -2,7 +2,7 @@
 -- Each one has a fixed search_path and takes values as parameters, never as SQL text.
 
 create function app.fail(p_status int, p_message text) returns void
-language plpgsql set search_path = '' as $$
+language plpgsql stable set search_path = '' as $$
 begin
   raise exception using errcode = 'PT' || p_status::text, message = p_message;
 end $$;
