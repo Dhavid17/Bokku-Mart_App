@@ -36,7 +36,8 @@ export default function Door() {
   const check = useStaff((s) => s.check);
   const say = useStaff((s) => s.say);
   const checks = useStaff((s) => s.checks);
-  // The box keeps exactly what is typed and the code is read from it, so fast typing never loses a letter.
+  // The phone owns this text box. React only listens, so fast typing on a slow phone never loses a letter.
+  // It empties by itself, because the result screen replaces it.
   const [box, setTyped] = useState('');
   const typed = box.toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 6);
   const [got, setGot] = useState<(Check & { code: string }) | null>(null);
@@ -92,7 +93,7 @@ export default function Door() {
         <View style={[page, { gap: 10 }]}>
           <Txt v="strong" c={color.paper}>Code not scanning? Type the 6 letters</Txt>
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <TextInput value={box} onChangeText={setTyped} maxLength={8} autoCapitalize="characters" autoCorrect={false}
+            <TextInput onChangeText={setTyped} maxLength={8} autoCapitalize="characters" autoCorrect={false}
               accessibilityLabel="Pass code" placeholder="ABC234" placeholderTextColor="#8A97CC" onSubmitEditing={() => typed.length === 6 && look(typed)} style={st.input} />
             <Button tone="yellow" label="Check" disabled={typed.length !== 6 || busy} onPress={() => look(typed)} />
           </View>
