@@ -5,13 +5,14 @@ Two phone apps and one secure backend for a Nigerian discount supermarket.
 * `apps/shopper` is the app for shoppers. It also builds as a website.
 * `apps/staff` is the app for store staff: packing orders, checking passes at the door, and the manager's day.
 * `packages/shared` holds the look, the product drawings, the fonts and the sign in.
-* `supabase` holds the database, its rules and the server functions.
+* `server/db` holds the database and its rules, for Neon Postgres.
+* `server/api` is the one server function the apps talk to. It has no outside packages.
 
 This is a concept. It is not an official Bokku Mart product. Products, prices and orders are samples. Get written permission from the company before you publish it under their name.
 
 ## Pitch mode
 
-With no server set, both apps run on sample data. No money moves. A pass made on the shopper phone scans on the staff phone, so you can show the whole trip with two phones:
+The files with pitch in their name have no server. With no server set, both apps run on sample data. No money moves. A pass made on the shopper phone scans on the staff phone, so you can show the whole trip with two phones:
 
 With only one phone, install both apps on it and tap Show it in the staff app under the code.
 
@@ -32,12 +33,11 @@ You need Node 22.13 or newer.
 ## Checks
 
     npm test             logic and upload and signature checks
-    npm run test:db      attacks the database rules, needs a local Postgres
-    npm run test:stack   attacks a running Supabase
+    npm run test:db      attacks the database and the server, needs a local Postgres
     npm run scan         looks for secrets in files and the whole git history
     npm audit
 
-All of these run on GitHub after every push and once a week.
+All of these run on GitHub after every push and once a week. The Live server test on GitHub makes real accounts with real emails on the live server, then deletes them.
 
 ## Make a release
 
@@ -48,15 +48,25 @@ Or on GitHub open Releases, choose Draft a new release, type a new tag such as v
 GitHub builds both APK files, installs them on an Android emulator, uses them, and publishes them only if nothing fails.
 Each build is signed with a new random key unless you add your own, so you must remove the old copy before you install a new one. To fix that for good, run `bash scripts/make-key.sh` once on your computer. It needs Java and the GitHub command line tool. Keep a backup of the file it makes. If you lose it you cannot update the app.
 
-## Go live
+## The live server
 
-1. Make a Supabase project, then `npx supabase link` and `npx supabase db push --include-seed`.
-2. Copy the sign in settings: `npx supabase config push`. Add your own email sender in the dashboard, because the built in one is only for testing.
-3. Set the secrets named in `supabase/functions/.env.example` with `npx supabase secrets set`.
-4. Put the functions online: `npx supabase functions deploy`.
-5. In Paystack, set the webhook to `https://YOUR PROJECT.supabase.co/functions/v1/paystack-webhook`.
-6. Run `supabase/after-deploy.sql` in the SQL editor. It starts the reminders and makes the first manager.
-7. Copy `.env.example` to `.env` in each app and fill in the two public values.
-8. For push messages while the app is closed, run `npx eas-cli init` in each app and add a Firebase key to Expo.
+The project is called bokku-mart in Neon, in Frankfurt. Accounts are Neon Auth, the data is Neon Postgres, and `server/api` is a Neon Function. Paying is in practice mode: orders and passes are real on the server, and no money moves.
+
+**Make the first manager.** Make an account in the staff app and confirm the email. Put that email in `server/db/first-manager.sql` and run it in the Neon SQL editor. That manager adds everyone else from the Today tab.
+
+**Take real money.** In Neon open Functions, then api, then its environment variables. Add `PAYSTACK_SECRET_KEY`. In Paystack set the webhook to the function address with `/paystack` on the end. Practice mode turns itself off as soon as the key is there.
+
+**Send email from your own address.** In Neon open Settings, then Better Auth, and add your own SMTP sender. The shared one is for testing and has a low limit.
+
+**Push messages while the app is closed.** Run `npx eas-cli init` in each app and add a Firebase key to Expo. Until then messages arrive while the app is open.
+
+**The website.** If you host the shopper app as a website, add its address to `ALLOWED_ORIGINS` on the function.
+
+**Change the server.** Edit `server/api`, then:
+
+    npm run test:db
+    npx neon functions deploy api --src server/api/index.ts
+
+**Start again in a new Neon project.** Turn on Better Auth with email codes, run the three numbered files in `server/db` in order, deploy the function, add its address as a trusted domain in Better Auth, turn off localhost, and add a schedule that calls `/clock` every 15 minutes. Then change the address in the two workflows, `vercel.json` and `_headers`.
 
 Read `SECURITY.md` before you launch.

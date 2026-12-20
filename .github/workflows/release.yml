@@ -19,6 +19,12 @@ jobs:
       fail-fast: false
       matrix:
         app: [shopper, staff]
+        mode: [live, pitch]
+    env:
+      # A public address. The pitch version has none, so it runs on sample data with no network.
+      EXPO_PUBLIC_API_URL: "${{ matrix.mode == 'live' && 'https://br-restless-band-bh7yif9w-api.compute.c-10.eu-central-1.aws.neon.tech' || '' }}"
+      FILE: "bokku-${{ matrix.app }}${{ matrix.mode == 'pitch' && '-pitch' || '' }}"
+      TEST_FILE: "bokku-${{ matrix.app }}${{ matrix.mode == 'live' && '-live' || '' }}-emulator"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -47,11 +53,11 @@ jobs:
             -Pandroid.injected.signing.store.file="$RUNNER_TEMP/key.jks" -Pandroid.injected.signing.store.password="$KEY_PASS" \
             -Pandroid.injected.signing.key.alias=bokku -Pandroid.injected.signing.key.password="$KEY_PASS"; }
           mkdir -p "$RUNNER_TEMP/out"
-          build x86_64 && cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/bokku-${{ matrix.app }}-emulator.apk"
-          build arm64-v8a,armeabi-v7a && cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/bokku-${{ matrix.app }}.apk"
+          build x86_64 && cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/$TEST_FILE.apk"
+          build arm64-v8a,armeabi-v7a && cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/$FILE.apk"
       - name: Inspect the APK
         run: |
-          T="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"; A="$RUNNER_TEMP/out/bokku-${{ matrix.app }}.apk"
+          T="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"; A="$RUNNER_TEMP/out/$FILE.apk"
           "$T/apksigner" verify --print-certs "$A" | head -3
           ! "$T/apksigner" verify --print-certs "$A" | grep -q 'CN=Android Debug'
           "$T/aapt2" dump badging "$A" | grep -E "^package|targetSdk|uses-permission|native-code"
@@ -59,9 +65,9 @@ jobs:
           "$T/aapt2" dump xmltree "$A" --file AndroidManifest.xml | grep -E 'allowBackup|usesCleartextTraffic' 
           ls -lh "$RUNNER_TEMP/out"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: "apk-${{ matrix.app }}", path: "${{ runner.temp }}/out/bokku-${{ matrix.app }}.apk", retention-days: 60 }
+        with: { name: "apk-${{ matrix.app }}-${{ matrix.mode }}", path: "${{ runner.temp }}/out/${{ env.FILE }}.apk", retention-days: 60 }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: "test-only-${{ matrix.app }}", path: "${{ runner.temp }}/out/*-emulator.apk", retention-days: 7 }
+        with: { name: "test-only-${{ matrix.app }}-${{ matrix.mode }}", path: "${{ runner.temp }}/out/*-emulator.apk", retention-days: 7 }
   phone:
     needs: build
     permissions: { contents: read, actions: read }
@@ -80,12 +86,13 @@ jobs:
         run: |
           cd apks && sha256sum ./*.apk > sha256.txt
           cat > notes.md <<'N'
-          Two Android apps for the pitch. Both run with sample data and no server.
+          Two Android apps that share one live server, plus a version of each that works with no internet.
 
           * bokku-shopper.apk is the app for shoppers
           * bokku-staff.apk is the app for store staff
+          * bokku-shopper-pitch.apk and bokku-staff-pitch.apk run on sample data with no accounts and no network
 
-          On the phone, open the file and allow installs from your browser when Android asks. If an older copy is installed, remove it first.
+          On the phone, open the file and allow installs from your browser when Android asks. If an older copy is installed, remove it first. The live and pitch versions replace each other.
 
           No money moves in this version. This is a concept and not an official Bokku Mart product.
           N
@@ -93,4 +100,4 @@ jobs:
           export GH_REPO="$GITHUB_REPOSITORY"
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Bokku Mart $GITHUB_REF_NAME" --notes-file notes.md
           gh release edit "$GITHUB_REF_NAME" --title "Bokku Mart $GITHUB_REF_NAME" --notes-file notes.md
-          gh release upload "$GITHUB_REF_NAME" bokku-shopper.apk bokku-staff.apk sha256.txt --clobber
+          gh release upload "$GITHUB_REF_NAME" ./*.apk sha256.txt --clobber

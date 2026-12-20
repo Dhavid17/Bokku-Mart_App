@@ -283,6 +283,8 @@ test('sign in tokens: made up, ended, blocked and signed out ones are nobody', a
 
 test('deleting an account removes the person and keeps the books', async () => {
   const before = (await db.query('select count(*)::int n from public.orders')).rows[0].n;
+  await no(as(me('ada'), 'select public.delete_my_account()'), 'PT409');
+  await db.query(`update public.orders set status = 'done' where status in ('paid', 'packing', 'ready')`);
   await as(me('ada'), 'select public.delete_my_account()');
   assert.equal((await db.query('select 1 from public.profiles where id = $1', [id.ada])).rowCount, 0);
   assert.equal((await db.query('select count(*)::int n from public.orders')).rows[0].n, before);

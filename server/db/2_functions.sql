@@ -151,6 +151,9 @@ create function public.delete_my_account() returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   if app.uid() is null then perform app.fail(401, 'Sign in first.'); end if;
+  if exists (select 1 from public.orders where user_id = app.uid() and mode = 'collect' and status in ('paid', 'packing', 'ready')) then
+    perform app.fail(409, 'You have an order waiting. Collect it first, then delete your account.');
+  end if;
   insert into app.audit (action) values ('account deleted');
   delete from neon_auth."user" where id = app.uid();
 end $$;

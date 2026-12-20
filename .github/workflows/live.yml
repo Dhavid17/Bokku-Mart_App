@@ -1,0 +1,21 @@
+name: Live server test
+on:
+  workflow_dispatch:
+    inputs:
+      team: { type: boolean, default: false, description: Wait for the test account to be added to the staff table }
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - env:
+          API_URL: https://br-restless-band-bh7yif9w-api.compute.c-10.eu-central-1.aws.neon.tech
+          ACCOUNTS_URL: https://ep-broad-star-bhxsnw5h.neonauth.c-10.eu-central-1.aws.neon.tech/neondb/auth
+          TEAM: "${{ inputs.team && 'yes' || '' }}"
+        run: node --test --test-reporter=spec server/tests/live.site.test.ts

@@ -1,4 +1,4 @@
-// Writes supabase/seed.sql from the same catalogue the apps use, so the two never drift.
+// Writes server/db/3_seed.sql from the same catalogue the apps use, so the two never drift.
 import { writeFileSync } from 'node:fs';
 import { products } from '@bokku/shared/catalog';
 import { stores } from '@bokku/shared/stores';
