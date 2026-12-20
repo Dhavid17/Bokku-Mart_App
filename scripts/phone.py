@@ -98,8 +98,10 @@ def view(link): adb('shell', f"am start -a android.intent.action.VIEW -d '{link}
 tap('Pack', exact=False); view('bokkumart://'); time.sleep(2)
 tap('Shop', exact=True); tap('Search, or paste'); tap('Try the example'); tap('Add 4 items'); see('items from')
 for _ in range(6):
-    if find('Pack it for me'): break
-    adb('shell', 'input', 'swipe', '500', '1500', '500', '700', '250'); time.sleep(1)
+    # Scroll until it is clear of the pay button, not only present on the page.
+    spot = find('Pack it for me')
+    if spot and spot[1] < 1400: break
+    adb('shell', 'input', 'swipe', '500', '1500', '500', '900', '400'); time.sleep(1.5)
 tap('Pack it for me'); tap('Pay and pack it'); see('Your shopping is being packed'); shot('collect')
 for _ in range(4):
     if find('Send to the staff app'): break
