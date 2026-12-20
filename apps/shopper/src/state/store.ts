@@ -48,6 +48,8 @@ type State = {
   prices: Record<string, number>;
   // Barcodes this phone was taught.
   learned: Record<string, string>;
+  // The live server is taking no real money yet.
+  practice: boolean;
   toast: Toast | null;
 
   add: (id: string, qty?: number) => void;
@@ -95,6 +97,7 @@ export const useApp = create<State>()(
       planned: [],
       inbox: [],
       returns: [],
+      practice: false,
       ifMissing: 'swap',
       stock: live ? {} : sampleStock,
       bellFor: {},

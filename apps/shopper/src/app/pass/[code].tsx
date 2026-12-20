@@ -24,7 +24,7 @@ export default function Pass() {
   const page = usePage();
   const order = useApp((s) => s.orders.find((o) => o.code === code || o.id === code));
   const addMany = useApp((s) => s.addMany);
-  const { returns, giveBack, say } = useApp();
+  const { returns, giveBack, say, practice } = useApp();
   const [picking, setPicking] = useState<string | null>(null);
   useEffect(() => {
     if (!onServer) return;
@@ -80,7 +80,7 @@ export default function Pass() {
             <View style={s.code}>
               <Qr value={qr} size={Math.min(page - gutter * 2 - 60, 270)} />
               <Txt v="display" style={{ letterSpacing: 5, marginTop: 2 }} accessibilityLabel={order.code.split('').join(' ')}>{order.code}</Txt>
-              {!order.status && <Txt v="small" c={color.inkSoft}>Demo pass, nothing was charged</Txt>}
+              {(!order.status || practice) && <Txt v="small" c={color.inkSoft}>Demo pass, nothing was charged</Txt>}
             </View>
           )}
           {live && !onServer && Platform.OS !== 'web' && (

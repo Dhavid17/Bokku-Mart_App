@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SignIn, useSession } from '@bokku/shared/auth';
 import { fonts } from '@bokku/shared/fonts';
 import { Button, Txt } from '@bokku/shared/kit';
-import { live, server } from '@bokku/shared/server';
+import { account, ask, live } from '@bokku/shared/server';
 import { color, gutter, lift } from '@bokku/shared/theme';
 import { alertNow, allowAlerts } from '@/lib/alerts';
 import { useStaff } from '@/lib/store';
@@ -43,14 +43,16 @@ function Toast() {
 function Gate({ children }: { children: React.ReactNode }) {
   const { top, bottom } = useSafeAreaInsets();
   const { session, ready } = useSession();
-  const [job, setJob] = useState<'loading' | 'yes' | 'no'>(live ? 'loading' : 'yes');
+  const [job, setJob] = useState<'loading' | 'yes' | 'no' | 'lost'>(live ? 'loading' : 'yes');
+  const [tries, again] = useState(0);
   useEffect(() => {
-    if (!server || !session) return;
-    void server.from('staff').select('store_id, role, active').maybeSingle().then(({ data }) => {
-      if (data?.active) useStaff.setState({ storeId: data.store_id });
-      setJob(data?.active ? 'yes' : 'no');
-    });
-  }, [session?.user.id]);
+    if (!live || !session) return;
+    setJob('loading');
+    ask<{ storeId: string } | null>('my_job').then((me) => {
+      if (me) useStaff.setState({ storeId: me.storeId });
+      setJob(me ? 'yes' : 'no');
+    }, () => setJob('lost'));
+  }, [session?.user.id, tries]);
 
   if (!live || (session && job === 'yes')) return children;
   if (!ready || (session && job === 'loading')) return null;
@@ -58,11 +60,18 @@ function Gate({ children }: { children: React.ReactNode }) {
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: color.wall }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: top + 40, paddingBottom: bottom + 24, paddingHorizontal: gutter }}>
         <View style={page}>
-          {session ? (
+          {session && job === 'lost' ? (
+            <View style={{ gap: 16 }}>
+              <Txt v="display">No connection</Txt>
+              <Txt>This phone could not reach the store. Check your network.</Txt>
+              <Button label="Try again" onPress={() => again((n) => n + 1)} />
+            </View>
+          ) : session ? (
             <View style={{ gap: 16 }}>
               <Txt v="display">You are not on a store team yet</Txt>
-              <Txt>Ask your manager to add {session.user.email}. Then sign in again.</Txt>
-              <Button label="Sign out" onPress={() => void server?.auth.signOut()} />
+              <Txt>Ask your manager to add {session.user.email}. Then check again.</Txt>
+              <Button label="Check again" onPress={() => again((n) => n + 1)} />
+              <Button tone="quiet" label="Sign out" onPress={() => void account.signOut()} />
             </View>
           ) : <SignIn note="For store staff. Use the email your manager has for you." />}
         </View>

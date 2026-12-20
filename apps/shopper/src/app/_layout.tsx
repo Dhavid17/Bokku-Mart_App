@@ -8,11 +8,11 @@ import { AppState, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { fonts as fontFiles } from '@bokku/shared/fonts';
-import { live, server } from '@bokku/shared/server';
+import { account, live } from '@bokku/shared/server';
 import { book, checkWatches, register, safeUrl, tell } from '@/lib/notices';
 import { go } from '@/lib/go';
 import { plan } from '@/lib/plan';
-import { loadOrders, loadShelves, saveBasketSoon } from '@/lib/sync';
+import { loadNews, loadOrders, loadShelves, saveBasketSoon } from '@/lib/sync';
 import { forecast } from '@/lib/refill';
 import { useApp } from '@/state/store';
 import { color } from '@bokku/shared/theme';
@@ -65,12 +65,18 @@ function useAutomations(ready: boolean) {
   useEffect(() => { if (ready) saveBasketSoon(); }, [ready, basket, storeId]);
 
   useEffect(() => {
-    if (!server) return;
-    const { data } = server.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_IN') { void loadOrders(); void register(); }
-    });
-    return () => data.subscription.unsubscribe();
-  }, []);
+    if (!ready || !live) return;
+    let who = '';
+    const look = () => {
+      const now = account.now()?.user.id ?? '';
+      if (now && now !== who) { void loadOrders(); void loadNews(); void register(); }
+      who = now;
+    };
+    look();
+    const stop = account.watch(look);
+    const t = setInterval(() => { if (AppState.currentState === 'active') void loadNews(); }, 20_000);
+    return () => { stop(); clearInterval(t); };
+  }, [ready]);
 
   useEffect(() => {
     if (!ready || Platform.OS === 'web') return;

@@ -24,5 +24,5 @@ expo-env.d.ts
 google-services.json
 GoogleService-Info.plist
 credentials.json
-supabase/.temp/
-supabase/.branches/
+.neon
+server/dist/

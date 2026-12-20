@@ -11,6 +11,9 @@ if (on) {
   });
 }
 
+/** True once the app has an Expo project, which phones need before a server can reach them. */
+export const canPush = () => !!Constants.expoConfig?.extra?.eas?.projectId;
+
 export async function allowAlerts(): Promise<boolean> {
   if (!on) return false;
   if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('orders', { name: 'New orders', importance: Notifications.AndroidImportance.HIGH });

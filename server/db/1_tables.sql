@@ -1,9 +1,20 @@
 -- Everything is closed first. Each grant below opens one thing on purpose.
+-- Three roles with no password. The server steps down into one of them before it touches any data:
+-- bokku_guest has not signed in, bokku_user has, bokku_server handles payments and phone messages.
+do $$ begin
+  create role bokku_guest nologin; create role bokku_user nologin; create role bokku_server nologin;
+exception when duplicate_object then null; end $$;
+grant bokku_guest, bokku_user, bokku_server to current_user with set true, inherit false;
+revoke all on schema public from public;
+grant usage on schema public to bokku_guest, bokku_user, bokku_server;
 create schema if not exists app;
 revoke all on schema app from public;
-alter default privileges in schema public revoke all on tables from anon, authenticated;
-alter default privileges in schema public revoke execute on functions from public, anon, authenticated;
-alter default privileges in schema app revoke execute on functions from public, anon, authenticated;
+
+alter default privileges revoke execute on functions from public;
+
+-- Who is asking. app.enter() sets this from a checked sign in token, for one transaction only.
+create function app.uid() returns uuid
+language sql stable set search_path = '' as $$ select nullif(current_setting('app.user_id', true), '')::uuid $$;
 
 create table public.stores (
   id text primary key check (id ~ '^[a-z0-9]{2,20}$'),
@@ -31,8 +42,9 @@ create table public.stock (
   primary key (store_id, product_id)
 );
 
+-- Names, emails and password hashes live in neon_auth, which Neon runs. Deleting a person there deletes them here.
 create table public.profiles (
-  id uuid primary key references auth.users on delete cascade,
+  id uuid primary key references neon_auth."user" (id) on delete cascade,
   name text not null default '' check (char_length(name) <= 60),
   store_id text references public.stores,
   say_offers boolean not null default true,
@@ -41,7 +53,7 @@ create table public.profiles (
 );
 
 create table public.staff (
-  user_id uuid primary key references auth.users on delete cascade,
+  user_id uuid primary key references public.profiles on delete cascade,
   store_id text not null references public.stores,
   role text not null check (role in ('packer', 'door', 'manager')),
   active boolean not null default true,
@@ -49,7 +61,7 @@ create table public.staff (
 );
 
 create table public.baskets (
-  user_id uuid primary key references auth.users on delete cascade,
+  user_id uuid primary key references public.profiles on delete cascade,
   store_id text not null references public.stores,
   lines jsonb not null default '[]',
   updated_at timestamptz not null default now(),
@@ -58,7 +70,7 @@ create table public.baskets (
 
 create table public.orders (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid references auth.users on delete set null,
+  user_id uuid references public.profiles on delete set null,
   request_key uuid not null,
   store_id text not null references public.stores,
   mode text not null check (mode in ('aisle', 'collect')),
@@ -68,7 +80,7 @@ create table public.orders (
   total integer not null check (total > 0),
   give_back integer not null default 0 check (give_back >= 0),
   bags smallint,
-  packer uuid references auth.users on delete set null,
+  packer uuid references public.profiles on delete set null,
   created_at timestamptz not null default now(),
   paid_at timestamptz,
   ready_at timestamptz,
@@ -99,14 +111,14 @@ create table public.passes (
   code text not null unique check (code ~ '^[A-HJ-NP-Z2-9]{6}$'),
   expires_at timestamptz not null,
   used_at timestamptz,
-  used_by uuid references auth.users on delete set null
+  used_by uuid references public.profiles on delete set null
 );
 create index on public.passes (used_by);
 
 create table public.pass_checks (
   id bigint generated always as identity primary key,
   store_id text not null references public.stores,
-  staff_id uuid references auth.users on delete set null,
+  staff_id uuid references public.profiles on delete set null,
   order_id uuid references public.orders on delete set null,
   result text not null,
   at timestamptz not null default now()
@@ -117,12 +129,11 @@ create index on public.pass_checks (order_id);
 
 create table public.returns (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid references auth.users on delete set null,
+  user_id uuid references public.profiles on delete set null,
   order_id uuid not null references public.orders on delete cascade,
   product_id text not null references public.products,
   qty smallint not null check (qty between 1 and 99),
   reason text not null check (reason in ('spoilt', 'damaged', 'wrong item', 'not happy')),
-  photo text,
   status text not null default 'asked' check (status in ('asked', 'refunded')),
   created_at timestamptz not null default now()
 );
@@ -131,7 +142,7 @@ create index on public.returns (order_id, product_id);
 
 create table public.notifications (
   id bigint generated always as identity primary key,
-  user_id uuid not null references auth.users on delete cascade,
+  user_id uuid not null references public.profiles on delete cascade,
   kind text not null,
   title text not null,
   body text not null,
@@ -145,14 +156,14 @@ create index on public.notifications (id) where pushed_at is null;
 
 create table public.push_tokens (
   token text primary key check (token ~ '^Expo(nent)?PushToken\[[A-Za-z0-9_-]{10,64}\]$'),
-  user_id uuid not null references auth.users on delete cascade,
+  user_id uuid not null references public.profiles on delete cascade,
   app text not null check (app in ('shopper', 'staff')),
   updated_at timestamptz not null default now()
 );
 create index on public.push_tokens (user_id);
 
 create table public.price_watches (
-  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  user_id uuid not null default app.uid() references public.profiles on delete cascade,
   product_id text not null references public.products on delete cascade,
   below integer not null check (below > 0),
   primary key (user_id, product_id)
@@ -160,7 +171,7 @@ create table public.price_watches (
 create index on public.price_watches (product_id);
 
 create table public.stock_watches (
-  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  user_id uuid not null default app.uid() references public.profiles on delete cascade,
   store_id text not null references public.stores on delete cascade,
   product_id text not null references public.products on delete cascade,
   primary key (user_id, store_id, product_id)
@@ -187,62 +198,69 @@ create table app.audit (
   at timestamptz not null default now()
 );
 
+-- Managers type a second code. The key is stored scrambled, and the server holds what opens it.
+create table app.second_keys (
+  user_id uuid primary key references public.profiles on delete cascade,
+  secret text not null,
+  ready boolean not null default false,
+  last_counter bigint not null default 0
+);
+create table app.second_passed (
+  session_id uuid primary key,
+  user_id uuid not null references public.profiles on delete cascade,
+  at timestamptz not null default now()
+);
+create index on app.second_passed (user_id);
+
 -- Row level security on every table, with no exception.
 do $$
 declare t record;
 begin
   for t in select schemaname, tablename from pg_tables where schemaname in ('public', 'app') loop
     execute format('alter table %I.%I enable row level security', t.schemaname, t.tablename);
-    execute format('revoke all on %I.%I from anon, authenticated', t.schemaname, t.tablename);
+    execute format('revoke all on %I.%I from bokku_guest, bokku_user', t.schemaname, t.tablename);
   end loop;
 end $$;
 
 create function app.verified() returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from auth.users where id = auth.uid() and email_confirmed_at is not null);
+  select exists (select 1 from neon_auth."user" where id = app.uid() and "emailVerified" and not coalesce(banned, false));
 $$;
-grant usage on schema app to authenticated;
-grant execute on function app.verified() to authenticated;
+grant usage on schema app to bokku_user;
+grant execute on function app.verified(), app.uid() to bokku_user;
 
 -- Shop window: anyone may look, nobody may write.
-grant select on public.stores, public.products, public.stock to anon, authenticated;
-create policy "anyone can see stores" on public.stores for select to anon, authenticated using (true);
-create policy "anyone can see live products" on public.products for select to anon, authenticated using (active);
-create policy "anyone can see stock" on public.stock for select to anon, authenticated using (true);
+grant select on public.stores, public.products, public.stock to bokku_guest, bokku_user;
+create policy "anyone can see stores" on public.stores for select to bokku_guest, bokku_user using (true);
+create policy "anyone can see live products" on public.products for select to bokku_guest, bokku_user using (active);
+create policy "anyone can see stock" on public.stock for select to bokku_guest, bokku_user using (true);
 
 -- Personal data: only the owner, and only the columns they may change.
 grant select on public.profiles, public.baskets, public.orders, public.order_lines, public.passes,
-  public.returns, public.notifications, public.staff to authenticated;
-grant update (name, store_id, say_offers, say_refills) on public.profiles to authenticated;
-grant update (read_at) on public.notifications to authenticated;
-grant select, insert, delete on public.price_watches, public.stock_watches to authenticated;
+  public.returns, public.notifications, public.staff to bokku_user;
+grant update (name, store_id, say_offers, say_refills) on public.profiles to bokku_user;
+grant update (read_at) on public.notifications to bokku_user;
+grant select, insert, delete on public.price_watches, public.stock_watches to bokku_user;
 
-create policy "own profile" on public.profiles for select to authenticated using (id = (select auth.uid()));
-create policy "change own profile" on public.profiles for update to authenticated
-  using (id = (select auth.uid())) with check (id = (select auth.uid()));
-create policy "own basket" on public.baskets for select to authenticated using (user_id = (select auth.uid()));
-create policy "own orders" on public.orders for select to authenticated using (user_id = (select auth.uid()));
-create policy "own order lines" on public.order_lines for select to authenticated
-  using (exists (select 1 from public.orders o where o.id = order_id and o.user_id = (select auth.uid())));
-create policy "own passes" on public.passes for select to authenticated
-  using (exists (select 1 from public.orders o where o.id = order_id and o.user_id = (select auth.uid())));
-create policy "own returns" on public.returns for select to authenticated using (user_id = (select auth.uid()));
-create policy "own messages" on public.notifications for select to authenticated using (user_id = (select auth.uid()));
-create policy "mark own messages read" on public.notifications for update to authenticated
-  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
-create policy "own staff record" on public.staff for select to authenticated using (user_id = (select auth.uid()));
-create policy "see own price alerts" on public.price_watches for select to authenticated using (user_id = (select auth.uid()));
-create policy "add own price alerts" on public.price_watches for insert to authenticated
-  with check (user_id = (select auth.uid()) and (select app.verified()));
-create policy "remove own price alerts" on public.price_watches for delete to authenticated using (user_id = (select auth.uid()));
-create policy "see own stock alerts" on public.stock_watches for select to authenticated using (user_id = (select auth.uid()));
-create policy "add own stock alerts" on public.stock_watches for insert to authenticated
-  with check (user_id = (select auth.uid()) and (select app.verified()));
-create policy "remove own stock alerts" on public.stock_watches for delete to authenticated using (user_id = (select auth.uid()));
-
--- Return photos sit in a private bucket. Only the upload function writes, after checking the file.
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('return-photos', 'return-photos', false, 3145728, array['image/jpeg', 'image/png', 'image/webp'])
-on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
-create policy "see own return photos" on storage.objects for select to authenticated
-  using (bucket_id = 'return-photos' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "own profile" on public.profiles for select to bokku_user using (id = (select app.uid()));
+create policy "change own profile" on public.profiles for update to bokku_user
+  using (id = (select app.uid())) with check (id = (select app.uid()));
+create policy "own basket" on public.baskets for select to bokku_user using (user_id = (select app.uid()));
+create policy "own orders" on public.orders for select to bokku_user using (user_id = (select app.uid()));
+create policy "own order lines" on public.order_lines for select to bokku_user
+  using (exists (select 1 from public.orders o where o.id = order_id and o.user_id = (select app.uid())));
+create policy "own passes" on public.passes for select to bokku_user
+  using (exists (select 1 from public.orders o where o.id = order_id and o.user_id = (select app.uid())));
+create policy "own returns" on public.returns for select to bokku_user using (user_id = (select app.uid()));
+create policy "own messages" on public.notifications for select to bokku_user using (user_id = (select app.uid()));
+create policy "mark own messages read" on public.notifications for update to bokku_user
+  using (user_id = (select app.uid())) with check (user_id = (select app.uid()));
+create policy "own staff record" on public.staff for select to bokku_user using (user_id = (select app.uid()));
+create policy "see own price alerts" on public.price_watches for select to bokku_user using (user_id = (select app.uid()));
+create policy "add own price alerts" on public.price_watches for insert to bokku_user
+  with check (user_id = (select app.uid()) and (select app.verified()));
+create policy "remove own price alerts" on public.price_watches for delete to bokku_user using (user_id = (select app.uid()));
+create policy "see own stock alerts" on public.stock_watches for select to bokku_user using (user_id = (select app.uid()));
+create policy "add own stock alerts" on public.stock_watches for insert to bokku_user
+  with check (user_id = (select app.uid()) and (select app.verified()));
+create policy "remove own stock alerts" on public.stock_watches for delete to bokku_user using (user_id = (select app.uid()));

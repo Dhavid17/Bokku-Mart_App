@@ -11,26 +11,27 @@ const root = new URL('../', import.meta.url);
 let db: pg.Client;
 const id: Record<string, string> = {};
 
-type Who = { role: 'anon' | 'authenticated' | 'service_role'; sub?: string; aal?: string };
+type Who = { role: 'bokku_guest' | 'bokku_user' | 'bokku_server'; token?: string };
+const token: Record<string, string> = {};
 async function as<T = any>(who: Who, sql: string, args: unknown[] = []): Promise<T[]> {
   await db.query('begin');
   try {
-    await db.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: who.sub, aal: who.aal ?? 'aal1', role: who.role })]);
+    await db.query('select app.enter($1)', [who.token ?? null]);
     await db.query(`set local role ${who.role}`);
     const r = await db.query(sql, args);
     await db.query('commit');
     return r.rows;
   } catch (e) { await db.query('rollback'); throw e; }
 }
-const anon: Who = { role: 'anon' };
-const server: Who = { role: 'service_role' };
-const me = (n: string, aal?: string): Who => ({ role: 'authenticated', sub: id[n], aal });
+const anon: Who = { role: 'bokku_guest' };
+const server: Who = { role: 'bokku_server' };
+const me = (n: string): Who => ({ role: 'bokku_user', token: token[n] });
 const no = (p: Promise<unknown>, code: string | RegExp) =>
   assert.rejects(p, (e: any) => (typeof code === 'string' ? e.code === code : code.test(e.message)) || assert.fail(`${e.code} ${e.message}`));
 const DENIED = '42501';
 
 async function order(who: string, mode = 'collect', lines = [{ id: 'bread', qty: 2 }, { id: 'rice10', qty: 1 }]) {
-  const [o] = await as(me(who), 'select * from public.place_order($1, $2, $3, $4, $5)', [randomUUID(), 'ketu', mode, 'swap', JSON.stringify(lines)]);
+  const [o] = await as(me(who), 'select r.* from jsonb_to_record(public.place_order($1, $2, $3, $4, $5)) r(id uuid, total int)', [randomUUID(), 'ketu', mode, 'swap', JSON.stringify(lines)]);
   return o as { id: string; total: number };
 }
 const pay = async (o: { id: string; total: number }, event = randomUUID(), kobo = o.total * 100, cur = 'NGN') =>
@@ -46,12 +47,13 @@ before(async () => {
   db = new pg.Client(url.replace(/\/[^/]*$/, `/${name}`));
   await db.connect();
   await db.query(readFileSync(new URL('tests/shim.sql', root), 'utf8'));
-  for (const f of readdirSync(new URL('migrations/', root)).sort()) await db.query(readFileSync(new URL(`migrations/${f}`, root), 'utf8'));
-  await db.query(readFileSync(new URL('seed.sql', root), 'utf8'));
+  for (const f of readdirSync(new URL('db/', root)).filter((f) => /^\d/.test(f)).sort()) await db.query(readFileSync(new URL(`db/${f}`, root), 'utf8'));
   for (const n of ['ada', 'bola', 'packer', 'packer2', 'door', 'boss', 'faraway', 'newbie']) {
     id[n] = randomUUID();
-    await db.query('insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)', [id[n], `${n}@test.ng`, { name: `${n} Surname` }]);
-    if (n !== 'newbie') await db.query('update auth.users set email_confirmed_at = now() where id = $1', [id[n]]);
+    token[n] = randomUUID();
+    await db.query('insert into neon_auth."user" (id, email, name, "emailVerified") values ($1, $2, $3, $4)', [id[n], `${n}@test.ng`, `${n} Surname`, n !== 'newbie']);
+    await db.query('insert into neon_auth.session (token, "userId") values ($1, $2)', [token[n], id[n]]);
+    await db.query('select app.enter($1)', [token[n]]);
   }
   for (const [n, s, r] of [['packer', 'ketu', 'packer'], ['packer2', 'ketu', 'packer'], ['door', 'ketu', 'door'], ['boss', 'ketu', 'manager'], ['faraway', 'ago', 'door']])
     await db.query('insert into public.staff (user_id, store_id, role) values ($1, $2, $3)', [id[n], s, r]);
@@ -77,14 +79,16 @@ test('a stranger sees the shelves and nothing else', async () => {
     await no(as(anon, `select * from public.${t}`), DENIED);
   await no(as(anon, 'select * from app.audit'), DENIED);
   await no(as(anon, `update public.products set price = 1`), DENIED);
-  const { rows } = await db.query(`select p.oid::regprocedure::text f from pg_proc p join pg_namespace n on n.oid = p.pronamespace where nspname in ('public', 'app') and has_function_privilege('anon', p.oid, 'execute')`);
-  assert.deepEqual(rows, [], 'a stranger can call no function');
+  const { rows } = await db.query(`select p.oid::regprocedure::text f from pg_proc p join pg_namespace n on n.oid = p.pronamespace where nspname in ('public', 'app') and has_function_privilege('bokku_guest', p.oid, 'execute')`);
+  assert.deepEqual(rows.map((r) => r.f), ['shelves(text)'], 'a stranger can call one thing');
+  await no(as({ role: 'bokku_guest', token: token.ada }, 'select * from public.orders'), DENIED);
+  await no(as(anon, 'select * from neon_auth.session'), DENIED);
 });
 
 test('shoppers cannot call server only or helper functions', async () => {
-  const { rows } = await db.query(`select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where nspname in ('public', 'app') and has_function_privilege('authenticated', p.oid, 'execute') order by 1`);
+  const { rows } = await db.query(`select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where nspname in ('public', 'app') and has_function_privilege('bokku_user', p.oid, 'execute') order by 1`);
   const names = rows.map((r) => r.proname);
-  for (const f of ['payment_confirmed', 'take_pushes', 'drop_push_tokens', 'hit_limit', 'return_photo_saved', 'tell', 'need_manager']) assert.ok(!names.includes(f), f);
+  for (const f of ['payment_confirmed', 'take_pushes', 'drop_push_tokens', 'hit_limit', 'tell', 'need_manager', 'enter', 'arrive', 'run_reminders']) assert.ok(!names.includes(f), f);
 });
 
 test('one shopper cannot read or change another', async () => {
@@ -110,17 +114,17 @@ test('shoppers cannot give themselves money, status or a job', async () => {
 });
 
 test('an unconfirmed email can do nothing', async () => {
-  await no(order('newbie'), 'PT403');
+  await no(order('newbie'), 'PT401');
   await no(as(me('newbie'), `insert into public.price_watches (product_id, below) values ('bread', 100)`), DENIED);
-  await db.query('insert into public.staff (user_id, store_id, role) values ($1, $2, $3)', [id.newbie, 'ketu', 'door']);
-  await no(check(me('newbie'), 'ABCDEF'), 'PT403');
+  assert.equal((await db.query('select 1 from public.profiles where id = $1', [id.newbie])).rowCount, 0, 'no profile is made');
+  await no(check(me('newbie'), 'ABCDEF'), 'PT401');
 });
 
 test('the server sets the price and refuses bad baskets', async () => {
   const o = await order('ada');
   assert.equal(o.total, 1500 * 2 + 17200);
   const key = randomUUID();
-  const place = (lines: unknown, k = randomUUID()) => as(me('bola'), 'select * from public.place_order($1, $2, $3, $4, $5)', [k, 'ketu', 'aisle', 'swap', JSON.stringify(lines)]);
+  const place = (lines: unknown, k = randomUUID()) => as(me('bola'), 'select r.* from jsonb_to_record(public.place_order($1, $2, $3, $4, $5)) r(id uuid, total int)', [k, 'ketu', 'aisle', 'swap', JSON.stringify(lines)]);
   const [a] = await place([{ id: 'bread', qty: 1, price: 1 }], key);
   const [b] = await place([{ id: 'bread', qty: 1 }], key);
   assert.equal(a.total, 1500);
@@ -164,10 +168,9 @@ test('two doors scanning at the same moment: one says yes', async () => {
   const p = await passOf('bola', o.id);
   const other = new pg.Client(url.replace(/\/[^/]*$/, `/${name}`));
   await other.connect();
-  const claims = (w: string) => JSON.stringify({ sub: id[w], aal: 'aal1' });
   const run = async (c: pg.Client, w: string) => {
     await c.query('begin');
-    await c.query(`select set_config('request.jwt.claims', $1, true)`, [claims(w)]);
+    await c.query('select app.enter($1)', [token[w]]);
     const r = await c.query('select public.staff_check($1) r', [p.token]);
     await new Promise((f) => setTimeout(f, 60));
     await c.query('commit');
@@ -203,18 +206,28 @@ test('packing: one packer, fair swaps, money back, then the door', async () => {
 });
 
 test('manager tools need the role and the second step', async () => {
-  await no(as(me('packer', 'aal2'), 'select public.manager_today()'), 'PT403');
+  await no(as(me('packer'), 'select public.second_begin($1)', ['x']), 'PT403');
   await no(as(me('boss'), 'select public.manager_today()'), 'PT403');
-  const [{ t }] = await as(me('boss', 'aal2'), 'select public.manager_today() t');
-  assert.ok(t.sales > 0 && t.stopped > 0 && t.returns.length === 1);
   const set = (who: Who, mail: string, role = 'door') => as(who, 'select public.manager_set_staff($1, $2, true)', [mail, role]);
   await no(set(me('boss'), 'bola@test.ng'), 'PT403');
-  await no(set(me('boss', 'aal2'), 'boss@test.ng', 'packer'), 'PT409');
-  await no(set(me('boss', 'aal2'), 'faraway@test.ng'), 'PT409');
-  await no(set(me('boss', 'aal2'), 'bola@test.ng', 'owner'), '23514');
-  await set(me('boss', 'aal2'), 'bola@test.ng');
-  await as(me('boss', 'aal2'), 'select public.manager_refund($1)', [t.returns[0].id]);
-  await no(as(me('boss', 'aal2'), 'select public.manager_refund($1)', [t.returns[0].id]), 'PT404');
+  const call = async (q: string, ...a: unknown[]) => (await as(me('boss'), `select public.${q} r`, a))[0].r;
+  assert.equal(await call('second_begin($1)', 'key one'), false);
+  assert.equal(await call('second_key()'), 'key one');
+  assert.equal(await call('second_done($1)', 100), true);
+  assert.equal(await call('second_done($1)', 100), false, 'a code works once');
+  assert.equal(await call('second_begin($1)', 'key of a thief'), true, 'a ready key cannot be replaced');
+  assert.equal(await call('second_key()'), 'key one');
+  const elsewhere = randomUUID();
+  await db.query('insert into neon_auth.session (token, "userId") values ($1, $2)', [elsewhere, id.boss]);
+  await no(as({ role: 'bokku_user', token: elsewhere }, 'select public.manager_today()'), 'PT403');
+  const [{ t }] = await as(me('boss'), 'select public.manager_today() t');
+  assert.ok(t.sales > 0 && t.stopped > 0 && t.returns.length === 1);
+  await no(set(me('boss'), 'boss@test.ng', 'packer'), 'PT409');
+  await no(set(me('boss'), 'faraway@test.ng'), 'PT409');
+  await no(set(me('boss'), 'bola@test.ng', 'owner'), '23514');
+  await set(me('boss'), 'bola@test.ng');
+  await as(me('boss'), 'select public.manager_refund($1)', [t.returns[0].id]);
+  await no(as(me('boss'), 'select public.manager_refund($1)', [t.returns[0].id]), 'PT404');
 });
 
 test('guessing pass codes is slowed down', async () => {
@@ -255,9 +268,23 @@ test('push tokens are checked and never listed', async () => {
   assert.equal((await as(server, 'select * from public.take_pushes(100)')).length, 0, 'each message goes once');
 });
 
+test('sign in tokens: made up, ended, blocked and signed out ones are nobody', async () => {
+  const who = async (t: string | null) => (await db.query('select app.enter($1) r', [t])).rows[0].r;
+  assert.equal((await who(token.bola)).email, 'bola@test.ng');
+  for (const bad of [null, '', 'x', randomUUID(), `' or true --`, `${token.bola}x`]) assert.equal(await who(bad), null);
+  await as(me('bola'), 'select public.sign_out()');
+  assert.equal(await who(token.bola), null);
+  await db.query(`update neon_auth.session set "expiresAt" = now() - interval '1 second' where token = $1`, [token.door]);
+  assert.equal(await who(token.door), null);
+  await db.query(`update neon_auth."user" set banned = true where id = $1`, [id.packer]);
+  assert.equal(await who(token.packer), null);
+  await no(as(me('packer'), 'select public.staff_queue()'), 'PT401');
+});
+
 test('deleting an account removes the person and keeps the books', async () => {
   const before = (await db.query('select count(*)::int n from public.orders')).rows[0].n;
   await as(me('ada'), 'select public.delete_my_account()');
   assert.equal((await db.query('select 1 from public.profiles where id = $1', [id.ada])).rowCount, 0);
   assert.equal((await db.query('select count(*)::int n from public.orders')).rows[0].n, before);
+  assert.equal((await db.query('select 1 from neon_auth."user" where id = $1', [id.ada])).rowCount, 0);
 });

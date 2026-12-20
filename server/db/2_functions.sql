@@ -22,9 +22,9 @@ end $$;
 create function app.need_user() returns uuid
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  if auth.uid() is null then perform app.fail(401, 'Sign in first.'); end if;
+  if app.uid() is null then perform app.fail(401, 'Sign in first.'); end if;
   if not app.verified() then perform app.fail(403, 'Confirm your email first.'); end if;
-  return auth.uid();
+  return app.uid();
 end $$;
 
 create function app.need_staff(p_roles text[]) returns public.staff
@@ -32,7 +32,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare s public.staff;
 begin
   perform app.need_user();
-  select * into s from public.staff where user_id = auth.uid() and active and role = any (p_roles);
+  select * into s from public.staff where user_id = app.uid() and active and role = any (p_roles);
   if s.user_id is null then perform app.fail(403, 'This is for store staff.'); end if;
   return s;
 end $$;
@@ -43,7 +43,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare s public.staff;
 begin
   s := app.need_staff(array['manager']);
-  if coalesce(auth.jwt() ->> 'aal', '') <> 'aal2' then
+  if coalesce(current_setting('app.second_step', true), '') <> 'yes' then
     perform app.fail(403, 'Managers need the code from their authenticator app.');
   end if;
   return s;
@@ -107,32 +107,52 @@ end $$;
 
 -- Accounts ------------------------------------------------------------------
 
-create function app.on_new_user() returns trigger
+-- Makes the shop profile the first time a confirmed person arrives, and says welcome once.
+create function app.arrive(p_user uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
-  insert into public.profiles (id, name) values (new.id, left(coalesce(new.raw_user_meta_data ->> 'name', ''), 60));
-  return new;
+  insert into public.profiles (id, name) select u.id, left(coalesce(u.name, ''), 60)
+    from neon_auth."user" u where u.id = p_user and u."emailVerified" on conflict do nothing;
+  if found then
+    perform app.tell(p_user, 'welcome', 'Welcome to Bokku Mart', 'Write your list the way you say it and we will fill the basket.', '/');
+  end if;
 end $$;
-create trigger new_user after insert on auth.users for each row execute function app.on_new_user();
 
-create function app.on_verified() returns trigger
+-- Turns a sign in token into a person, for this transaction only. Nobody but the server itself may call it.
+-- A session ends after 7 quiet days, or 90 days in all.
+create function app.enter(p_token text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
+declare s record;
 begin
-  perform app.tell(new.id, 'welcome', 'Welcome to Bokku Mart',
-    'Write your list the way you say it and we will fill the basket.', '/');
-  return new;
+  perform set_config('app.user_id', '', true), set_config('app.session_id', '', true), set_config('app.second_step', '', true);
+  if p_token is null or p_token !~ '^[A-Za-z0-9_-]{20,128}$' then return null; end if;
+  select x.id, x."userId" as uid, x."expiresAt" as ends, u.email into s
+    from neon_auth.session x join neon_auth."user" u on u.id = x."userId"
+    where x.token = p_token and x."expiresAt" > now() and x."createdAt" > now() - interval '90 days'
+      and u."emailVerified" and not coalesce(u.banned, false);
+  if not found then return null; end if;
+  if s.ends < now() + interval '6 days' then
+    update neon_auth.session set "expiresAt" = now() + interval '7 days', "updatedAt" = now() where id = s.id;
+  end if;
+  if not exists (select 1 from public.profiles where id = s.uid) then perform app.arrive(s.uid); end if;
+  perform set_config('app.user_id', s.uid::text, true), set_config('app.session_id', s.id::text, true),
+    set_config('app.second_step', case when exists (
+      select 1 from app.second_passed p where p.session_id = s.id and p.at > now() - interval '12 hours') then 'yes' else '' end, true);
+  return jsonb_build_object('id', s.uid, 'email', s.email);
 end $$;
-create trigger verified_user after update of email_confirmed_at on auth.users for each row
-  when (old.email_confirmed_at is null and new.email_confirmed_at is not null) execute function app.on_verified();
-create trigger verified_at_once after insert on auth.users for each row
-  when (new.email_confirmed_at is not null) execute function app.on_verified();
+
+create function public.sign_out() returns void
+language sql security definer set search_path = '' as $$
+  delete from app.second_passed where session_id = nullif(current_setting('app.session_id', true), '')::uuid;
+  delete from neon_auth.session where id = nullif(current_setting('app.session_id', true), '')::uuid and "userId" = app.uid();
+$$;
 
 create function public.delete_my_account() returns void
 language plpgsql security definer set search_path = '' as $$
 begin
-  if auth.uid() is null then perform app.fail(401, 'Sign in first.'); end if;
+  if app.uid() is null then perform app.fail(401, 'Sign in first.'); end if;
   insert into app.audit (action) values ('account deleted');
-  delete from auth.users where id = auth.uid();
+  delete from neon_auth."user" where id = app.uid();
 end $$;
 
 create function public.save_push_token(p_token text, p_app text) returns void
@@ -146,7 +166,7 @@ end $$;
 
 create function public.forget_push_token(p_token text) returns void
 language sql security definer set search_path = '' as $$
-  delete from public.push_tokens where token = p_token and user_id = auth.uid();
+  delete from public.push_tokens where token = p_token and user_id = app.uid();
 $$;
 
 -- Shopping ------------------------------------------------------------------
@@ -167,7 +187,7 @@ end $$;
 
 -- The phone sends ids and amounts only. Prices and the total come from here.
 create function public.place_order(p_key uuid, p_store text, p_mode text, p_if_missing text, p_lines jsonb)
-returns table (id uuid, total int)
+returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare u uuid := app.need_user(); o public.orders;
 begin
@@ -180,7 +200,7 @@ begin
     insert into public.order_lines (order_id, product_id, name, size, price, qty)
       select o.id, c.id, c.name, c.size, c.price, c.qty from app.clean_lines(p_lines, p_store) c;
   end if;
-  return query select o.id, o.total;
+  return jsonb_build_object('id', o.id, 'total', o.total);
 end $$;
 
 create function public.ask_return(p_order uuid, p_product text, p_qty int, p_reason text) returns uuid
@@ -200,7 +220,85 @@ begin
   return r;
 end $$;
 
--- Payment company only (service role) ---------------------------------------
+-- What the shopper still owes for one of their own orders.
+create function public.order_to_pay(p_order uuid) returns int
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := app.need_user(); o public.orders;
+begin
+  perform app.limit_rate('pay:' || u, 20, '1 hour');
+  select * into o from public.orders where id = p_order and user_id = u;
+  if o.id is null then perform app.fail(404, 'We cannot find that order.'); end if;
+  if o.status <> 'awaiting_payment' then perform app.fail(409, 'This order is already paid.'); end if;
+  return o.total;
+end $$;
+
+-- What each person sees. These run with the caller's own rights, so the row rules decide every row.
+
+create function public.shelves(p_store text) returns jsonb
+language sql stable set search_path = '' as $$
+  select jsonb_build_object(
+    'prices', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'price', price)), '[]') from public.products),
+    'stock', (select coalesce(jsonb_object_agg(product_id, level), '{}') from public.stock where store_id = p_store and level <> 'plenty'));
+$$;
+
+create function public.my_orders() returns jsonb
+language plpgsql stable set search_path = '' as $$
+begin
+  perform app.need_user();
+  return (select coalesce(jsonb_agg(t.j order by t.created_at), '[]') from (
+    select o.created_at, jsonb_build_object('id', o.id, 'storeId', o.store_id, 'mode', o.mode, 'status', o.status, 'total', o.total,
+      'giveBack', o.give_back, 'ifMissing', o.if_missing, 'at', extract(epoch from coalesce(o.paid_at, o.created_at)) * 1000,
+      'code', p.code, 'token', p.token,
+      'lines', (select jsonb_agg(jsonb_build_object('id', l.product_id, 'qty', l.qty)) from public.order_lines l where l.order_id = o.id)) j
+    from public.orders o left join public.passes p on p.order_id = o.id
+    where o.status <> 'cancelled' order by o.created_at desc limit 60) t);
+end $$;
+
+create function public.my_messages(p_read boolean) returns jsonb
+language plpgsql volatile set search_path = '' as $$
+declare out jsonb;
+begin
+  perform app.need_user();
+  select coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'kind', n.kind, 'title', n.title, 'body', n.body, 'url', n.url,
+    'at', extract(epoch from n.created_at) * 1000, 'read', n.read_at is not null) order by n.id desc), '[]') into out
+    from (select * from public.notifications where kind <> 'staff' order by id desc limit 40) n;
+  if p_read then update public.notifications set read_at = now() where read_at is null and kind <> 'staff'; end if;
+  return out;
+end $$;
+
+create function public.say_offers(p_on boolean) returns void
+language plpgsql set search_path = '' as $$
+begin
+  perform app.need_user();
+  update public.profiles set say_offers = p_on;
+end $$;
+
+create function public.watch_stock(p_store text, p_product text, p_on boolean) returns void
+language plpgsql set search_path = '' as $$
+begin
+  perform app.need_user();
+  if p_on then insert into public.stock_watches (store_id, product_id) values (p_store, p_product) on conflict do nothing;
+  else delete from public.stock_watches where store_id = p_store and product_id = p_product; end if;
+end $$;
+
+create function public.watch_price(p_product text, p_below int) returns void
+language plpgsql set search_path = '' as $$
+begin
+  perform app.need_user();
+  delete from public.price_watches where product_id = p_product;
+  if p_below is not null then insert into public.price_watches (product_id, below) values (p_product, p_below); end if;
+end $$;
+
+create function public.my_job() returns jsonb
+language plpgsql stable set search_path = '' as $$
+begin
+  perform app.need_user();
+  return (select jsonb_build_object('storeId', store_id, 'role', role,
+    'second', coalesce(current_setting('app.second_step', true), '') = 'yes') from public.staff where active);
+end $$;
+
+-- Server only ---------------------------------------------------------------
+--  ---------------------------------------
 
 create function public.payment_confirmed(p_event text, p_order uuid, p_kobo bigint, p_currency text) returns text
 language plpgsql security definer set search_path = '' as $$
@@ -246,13 +344,6 @@ create function public.drop_push_tokens(p_tokens text[]) returns void
 language sql security definer set search_path = '' as $$
   delete from public.push_tokens where token = any (p_tokens);
 $$;
-
-create function public.return_photo_saved(p_user uuid, p_return uuid, p_path text) returns boolean
-language plpgsql security definer set search_path = '' as $$
-begin
-  update public.returns set photo = p_path where id = p_return and user_id = p_user and status = 'asked';
-  return found;
-end $$;
 
 create function public.hit_limit(p_key text, p_max int, p_seconds int) returns void
 language sql security definer set search_path = '' as $$
@@ -372,6 +463,39 @@ end $$;
 
 -- Managers ------------------------------------------------------------------
 
+-- Starts the second step. Returns true when a key is already set up, so a thief with only the password cannot make a new one.
+create function public.second_begin(p_secret text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare s public.staff := app.need_staff(array['manager']);
+begin
+  perform app.limit_rate('second setup:' || s.user_id, 20, '1 hour');
+  insert into app.second_keys as k (user_id, secret) values (s.user_id, p_secret)
+    on conflict (user_id) do update set secret = excluded.secret where not k.ready;
+  return not found;
+end $$;
+
+create function public.second_key() returns text
+language plpgsql security definer set search_path = '' as $$
+declare s public.staff := app.need_staff(array['manager']);
+begin
+  perform app.limit_rate('second:' || s.user_id, 8, '15 minutes');
+  return (select secret from app.second_keys where user_id = s.user_id);
+end $$;
+
+-- Each code works once.
+create function public.second_done(p_counter bigint) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare s public.staff := app.need_staff(array['manager']);
+begin
+  update app.second_keys set ready = true, last_counter = p_counter where user_id = s.user_id and last_counter < p_counter;
+  if not found then return false; end if;
+  insert into app.second_passed (session_id, user_id) values (current_setting('app.session_id')::uuid, s.user_id)
+    on conflict (session_id) do update set at = now();
+  insert into app.audit (actor, action) values (s.user_id, 'second step passed');
+  return true;
+end $$;
+
+
 create function public.manager_today() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare s public.staff := app.need_manager(); since timestamptz := date_trunc('day', now() at time zone 'Africa/Lagos') at time zone 'Africa/Lagos';
@@ -392,11 +516,12 @@ language plpgsql security definer set search_path = '' as $$
 declare s public.staff := app.need_manager(); t uuid; other public.staff;
 begin
   perform app.limit_rate('team:' || s.user_id, 30, '1 hour');
-  select id into t from auth.users where email = lower(trim(p_email)) and email_confirmed_at is not null;
+  select id into t from neon_auth."user" where email = lower(trim(p_email)) and "emailVerified";
   if t is null then perform app.fail(404, 'No confirmed account uses that email.'); end if;
   if t = s.user_id then perform app.fail(409, 'Ask another manager to change your own role.'); end if;
   select * into other from public.staff where user_id = t;
   if other.user_id is not null and other.store_id <> s.store_id then perform app.fail(409, 'They work at another store.'); end if;
+  perform app.arrive(t);
   insert into public.staff (user_id, store_id, role, active) values (t, s.store_id, p_role, p_active)
   on conflict (user_id) do update set role = excluded.role, active = excluded.active;
   insert into app.audit (actor, action, detail) values (s.user_id, 'staff changed', jsonb_build_object('user', t, 'role', p_role, 'active', p_active));
@@ -437,7 +562,7 @@ end $$;
 create trigger back_in_stock after update of level on public.stock for each row
   when (old.level = 'none' and new.level <> 'none') execute function app.on_back_in_stock();
 
--- Runs every five minutes. Never at night, never more than two messages for one basket.
+-- Runs every fifteen minutes. Never at night, never more than two messages for one basket.
 create function app.run_reminders() returns void
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -458,35 +583,40 @@ begin
   end if;
 
   insert into public.notifications (user_id, kind, title, body, url)
-    select o.user_id, 'order', 'Your pass ends soon', 'Less than 10 minutes left. Head to the door.', '/pass/' || o.id
+    select o.user_id, 'order', 'Your pass ends soon', 'Less than 15 minutes left. Head to the door.', '/pass/' || o.id
     from public.passes p join public.orders o on o.id = p.order_id
-    where p.used_at is null and o.mode = 'aisle' and o.user_id is not null and p.expires_at between now() and now() + interval '10 minutes'
+    where p.used_at is null and o.mode = 'aisle' and o.user_id is not null and p.expires_at between now() and now() + interval '15 minutes'
       and not exists (select 1 from public.notifications n where n.user_id = o.user_id and n.title = 'Your pass ends soon' and n.url = '/pass/' || o.id);
 
   insert into public.notifications (user_id, kind, title, body, url)
     select s.user_id, 'staff', 'An order is waiting too long', 'Nobody has started it for 15 minutes.', '/'
     from public.orders o join public.staff s on s.store_id = o.store_id and s.active and s.role in ('packer', 'manager')
-    where o.status = 'paid' and o.mode = 'collect' and o.paid_at between now() - interval '20 minutes' and now() - interval '15 minutes'
-      and not exists (select 1 from public.notifications n where n.user_id = s.user_id and n.title = 'An order is waiting too long' and n.created_at > now() - interval '10 minutes');
+    where o.status = 'paid' and o.mode = 'collect' and o.paid_at between now() - interval '35 minutes' and now() - interval '15 minutes'
+      and not exists (select 1 from public.notifications n where n.user_id = s.user_id and n.title = 'An order is waiting too long' and n.created_at > now() - interval '20 minutes');
 
   update public.orders set status = 'cancelled' where status = 'awaiting_payment' and created_at < now() - interval '1 day';
+  delete from app.second_passed where at < now() - interval '1 day';
   delete from app.hits where resets_at < now() - interval '1 day';
   delete from public.notifications where created_at < now() - interval '60 days';
 end $$;
 
 -- Who may call what ---------------------------------------------------------
-revoke execute on all functions in schema app from public, anon, authenticated;
-revoke execute on all functions in schema public from public, anon, authenticated;
-grant execute on function app.verified() to authenticated;
+revoke execute on all functions in schema app from public;
+revoke execute on all functions in schema public from public;
+grant execute on function app.verified(), app.uid(), app.need_user() to bokku_user;
+grant execute on function public.shelves(text) to bokku_guest, bokku_user;
 grant execute on function
-  public.delete_my_account(), public.save_push_token(text, text), public.forget_push_token(text),
-  public.save_basket(text, jsonb), public.place_order(uuid, text, text, text, jsonb), public.ask_return(uuid, text, int, text),
+  public.sign_out(), public.delete_my_account(), public.save_push_token(text, text), public.forget_push_token(text),
+  public.save_basket(text, jsonb), public.place_order(uuid, text, text, text, jsonb), public.order_to_pay(uuid),
+  public.ask_return(uuid, text, int, text), public.my_orders(), public.my_messages(boolean), public.say_offers(boolean),
+  public.watch_stock(text, text, boolean), public.watch_price(text, int), public.my_job(),
   public.staff_queue(), public.staff_start(uuid), public.staff_line(uuid, text, text, text), public.staff_ready(uuid, int),
   public.staff_check(text), public.staff_stock(text, text),
+  public.second_begin(text), public.second_key(), public.second_done(bigint),
   public.manager_today(), public.manager_set_staff(text, text, boolean), public.manager_refund(uuid)
-to authenticated;
+to bokku_user;
+grant usage on schema app to bokku_server;
 grant execute on function
   public.payment_confirmed(text, uuid, bigint, text), public.take_pushes(int), public.drop_push_tokens(text[]),
-  public.return_photo_saved(uuid, uuid, text), public.hit_limit(text, int, int)
-to service_role;
-grant select on public.orders, public.returns to service_role;
+  public.hit_limit(text, int, int), app.run_reminders()
+to bokku_server;

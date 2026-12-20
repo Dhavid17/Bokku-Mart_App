@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { ask, live } from '@bokku/shared/server';
 import { product } from '@bokku/shared/catalog';
 import { readPass } from '@bokku/shared/pass';
+import { alertNow, canPush } from './alerts';
 import { checkPitch, jobFrom, moneyBack } from './rules';
 import { sampleJobs, sampleNewJob } from './sample';
 import type { Check, Job, LineState, Today } from './types';
@@ -49,7 +50,16 @@ export const useStaff = create<State>()((set, get) => {
     load: async () => {
       if (!live) return;
       try {
-        set({ jobs: await ask<Job[]>('staff_queue'), problem: '', loading: false });
+        const before = get();
+        const jobs = await ask<Job[]>('staff_queue');
+        set({ jobs, problem: '', loading: false });
+        const known = new Set(before.jobs.map((j) => j.id));
+        const fresh = before.loading ? [] : jobs.filter((j) => j.status === 'paid' && !known.has(j.id));
+        if (fresh.length) {
+          const text = fresh.length === 1 ? `New order from ${fresh[0].who || 'a shopper'}` : `${fresh.length} new orders`;
+          get().say(text);
+          if (!canPush()) void alertNow('New order to pack', text);
+        }
       } catch (e) { set({ problem: e instanceof Error ? e.message : 'No network', loading: false }); }
     },
 

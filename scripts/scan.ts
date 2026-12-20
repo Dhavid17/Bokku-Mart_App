@@ -5,8 +5,8 @@ const git = (...a: string[]) => execFileSync('git', a, { maxBuffer: 1 << 30, enc
 const rules: [string, RegExp][] = [
   ['private key', /-----BEGIN (?:RSA |EC |OPENSSH |PGP )?PRIVATE KEY/],
   ['Paystack secret', /\bsk_(?:live|test)_[A-Za-z0-9]{20,}/],
+  ['Neon key', /\b(?:napi_[a-z0-9]{40,}|npg_[A-Za-z0-9]{10,})/],
   ['Supabase secret', /\bsb_secret_[A-Za-z0-9_-]{16,}/],
-  ['Supabase access token', /\bsbp_[a-f0-9]{40}/],
   ['signed token', /\beyJ[A-Za-z0-9_-]{20,}\.eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}/],
   ['GitHub token', /\b(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60,})/],
   ['AWS key', /\bAKIA[0-9A-Z]{16}\b/],

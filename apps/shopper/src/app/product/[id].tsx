@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { betterSize, maybeProduct } from '@bokku/shared/catalog';
 import { done, tick } from '@bokku/shared/feel';
 import { naira } from '@bokku/shared/money';
-import { server } from '@bokku/shared/server';
+import { account, ask } from '@bokku/shared/server';
 import { go } from '@/lib/go';
 import { allow } from '@/lib/notices';
 import { leftWords } from '@/lib/refill';
@@ -41,10 +41,7 @@ export default function ProductPage() {
     const on = !bellFor[p.id];
     tick();
     bell(p.id);
-    if (server && (await server.auth.getSession()).data.session) {
-      const row = { store_id: storeId, product_id: p.id };
-      await (on ? server.from('stock_watches').insert(row) : server.from('stock_watches').delete().match(row));
-    }
+    if (await account.signedIn()) await ask('watch_stock', { p_store: storeId, p_product: p.id, p_on: on }).catch(() => {});
     if (on) await allow();
     say(on ? `We will tell you when ${p.short} is back` : 'Alert removed');
   };
@@ -107,12 +104,9 @@ export default function ProductPage() {
                       accessibilityLabel={`${naira(t)} or less`}
                       onPress={async () => {
                         tick();
-                        if (on) { watch(p.id, null); return; }
-                        watch(p.id, t);
-                        if (server && (await server.auth.getSession()).data.session) {
-                          await server.from('price_watches').delete().eq('product_id', p.id);
-                          await server.from('price_watches').insert({ product_id: p.id, below: t });
-                        }
+                        watch(p.id, on ? null : t);
+                        if (await account.signedIn()) await ask('watch_price', { p_product: p.id, p_below: on ? null : t }).catch(() => {});
+                        if (on) return;
                         const ok = await allow();
                         say(ok ? `Watching for ${naira(t)} or less` : `Watching for ${naira(t)}. Turn on notifications to hear about it.`);
                       }}

@@ -11,16 +11,16 @@
   "scripts": {
     "shopper": "npm start -w bokku-shopper",
     "staff": "npm start -w bokku-staff",
-    "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm test --workspaces --if-present && node --test supabase/tests/*.unit.test.ts",
-    "test:db": "node --test supabase/tests/*.db.test.ts",
-    "test:stack": "node --test supabase/tests/*.stack.test.ts",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p server",
+    "test": "npm test --workspaces --if-present && node --test server/tests/*.unit.test.ts",
+    "test:db": "node --test server/tests/*.db.test.ts",
+    "build:api": "esbuild server/api/index.ts --bundle --minify --platform=node --target=node24 --format=esm --outfile=server/dist/index.mjs",
     "seed": "node scripts/seed.ts",
     "scan": "node scripts/scan.ts"
   },
   "devDependencies": {
-    "@supabase/supabase-js": "^2.90.0",
     "@types/node": "^22.0.0",
+    "esbuild": "^0.28.2",
     "pg": "^8.16.0"
   },
   "type": "module",

@@ -29,6 +29,9 @@ export async function allow(): Promise<boolean> {
   return ok;
 }
 
+/** True once the app has an Expo project, which phones need before a server can reach them. */
+export const canPush = () => !!Constants.expoConfig?.extra?.eas?.projectId;
+
 // Links this phone to the signed in shopper, so the server can reach it.
 export async function register(): Promise<void> {
   const projectId = Constants.expoConfig?.extra?.eas?.projectId;

@@ -10,7 +10,7 @@ import { store } from '@bokku/shared/stores';
 import { count, suggestSwap, total } from '@bokku/shared/budget';
 import { done, tick } from '@bokku/shared/feel';
 import { digits, listWords, naira, plural } from '@bokku/shared/money';
-import { live, server } from '@bokku/shared/server';
+import { account, live } from '@bokku/shared/server';
 import { writeList } from '@/lib/reader';
 import { loadOrders, payLive } from '@/lib/sync';
 import { useApp, useUi } from '@/state/store';
@@ -22,7 +22,7 @@ import { maxWidth } from '@/ui/shelf';
 import { color, font, gutter } from '@bokku/shared/theme';
 
 export default function Basket() {
-  const { basket, budget, setBudget, setQty, swap, storeId, checkout, ifMissing, stock, say } = useApp();
+  const { basket, budget, setBudget, setQty, swap, storeId, checkout, ifMissing, stock, say, practice } = useApp();
   const [busy, setBusy] = useState(false);
   // Kept until the order goes through, so a double tap or a retry never makes two orders.
   const key = useRef('');
@@ -43,13 +43,13 @@ export default function Basket() {
   const gone = ids.filter((id) => stock[id] === 'none');
 
   const pay = async () => {
-    if (!server) { done(); router.push(`/pass/${checkout(mode)}`); return; }
-    if (!(await server.auth.getSession()).data.session) { router.push('/account'); return; }
+    if (!live) { done(); router.push(`/pass/${checkout(mode)}`); return; }
+    if (!(await account.signedIn())) { router.push('/account'); return; }
     setBusy(true);
     try {
       key.current ||= randomUUID();
       const { id, url } = await payLive(mode, key.current);
-      await WebBrowser.openBrowserAsync(url);
+      if (url) await WebBrowser.openBrowserAsync(url);
       // The webhook, not this phone, decides whether it was paid.
       for (let i = 0; i < 6; i++) {
         await loadOrders();
@@ -200,7 +200,7 @@ export default function Basket() {
                   ))}
                 </View>
               )}
-              <Txt v="small" c={color.inkSoft} style={{ marginTop: 12 }}>{live ? 'You pay on Paystack. We never see your card.' : 'This is a demo. No money will leave your account.'}</Txt>
+              <Txt v="small" c={color.inkSoft} style={{ marginTop: 12 }}>{live && !practice ? 'You pay on Paystack. We never see your card.' : 'This is a demo. No money will leave your account.'}</Txt>
             </View>
           )}
         </View>

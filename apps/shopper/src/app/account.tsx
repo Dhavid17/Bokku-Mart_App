@@ -1,5 +1,5 @@
-import { Redirect } from 'expo-router';
-import { useState } from 'react';
+import { Redirect, router } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 
 import { Link, SignIn, useSession } from '@bokku/shared/auth';
 import { Button, Gap, Txt } from '@bokku/shared/kit';
@@ -13,6 +13,13 @@ export default function Account() {
   const { session, ready } = useSession();
   const say = useApp((s) => s.say);
   const [sure, setSure] = useState(false);
+  // Someone sent here from the basket goes straight back to it once they are in.
+  const guest = useRef(false);
+  useEffect(() => {
+    if (!ready) return;
+    if (!session) guest.current = true;
+    else if (guest.current) { guest.current = false; say('You are signed in'); if (router.canGoBack()) router.back(); }
+  }, [ready, session]);
   if (!live) return <Redirect href="/" />;
   if (!ready) return null;
   if (!session) return <Page><SignIn note="You can look around without an account. You need one to pay and to get your pass." /></Page>;

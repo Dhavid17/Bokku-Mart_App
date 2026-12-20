@@ -8,7 +8,7 @@ import { done } from '@bokku/shared/feel';
 import { Button, Gap, Press, Price, Row, Txt } from '@bokku/shared/kit';
 import { digits, plural } from '@bokku/shared/money';
 import { Pack } from '@bokku/shared/pack';
-import { ask, live, server } from '@bokku/shared/server';
+import { account, ask, live } from '@bokku/shared/server';
 import { store, stores } from '@bokku/shared/stores';
 import { color } from '@bokku/shared/theme';
 import { useStaff } from '@/lib/store';
@@ -31,11 +31,10 @@ export default function TodayTab() {
 
   const load = useCallback(async () => {
     try {
-      if (server) {
-        const { data: me } = await server.from('staff').select('role').maybeSingle();
+      if (live) {
+        const me = await ask<{ role: Role; second: boolean } | null>('my_job');
         if (me?.role !== 'manager') { setState('no'); return; }
-        const { data } = await server.auth.mfa.getAuthenticatorAssuranceLevel();
-        if (data?.currentLevel !== 'aal2') { setState('code'); return; }
+        if (!me.second) { setState('code'); return; }
       }
       setT(await today());
       setState('ok');
@@ -113,7 +112,7 @@ export default function TodayTab() {
           </View>
         </View>
       )}
-      {live && <><Gap h={30} /><Button tone="quiet" label="Sign out" onPress={() => void server?.auth.signOut()} /></>}
+      {live && <><Gap h={30} /><Button tone="quiet" label="Sign out" onPress={() => void account.signOut()} /></>}
     </Frame>
   );
 }

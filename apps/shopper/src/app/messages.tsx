@@ -3,11 +3,12 @@ import { View } from 'react-native';
 
 import { tick } from '@bokku/shared/feel';
 import { Gap, Press, Rule, Toggle, Txt } from '@bokku/shared/kit';
-import { live, server } from '@bokku/shared/server';
+import { account, ask, live } from '@bokku/shared/server';
 import { color } from '@bokku/shared/theme';
 import { go } from '@/lib/go';
 import { allow, safeUrl, tell } from '@/lib/notices';
 import type { Kind, Notice } from '@/lib/plan';
+import type { News } from '@/lib/sync';
 import { useApp } from '@/state/store';
 import { Page } from '@/ui/page';
 
@@ -42,22 +43,18 @@ export default function Messages() {
 
   useEffect(() => {
     readAll();
-    if (!server) return;
+    if (!live) return;
     void (async () => {
-      const { data } = await server.from('notifications').select('id, title, body, url, created_at, read_at').order('id', { ascending: false }).limit(40);
-      if (!data?.length) return;
-      setRemote(data.map((r) => ({ id: `s${r.id}`, title: r.title, body: r.body, url: r.url, at: Date.parse(r.created_at), read: !!r.read_at })));
-      await server.from('notifications').update({ read_at: new Date().toISOString() }).is('read_at', null);
+      if (!(await account.signedIn())) return;
+      const rows = await ask<News[]>('my_messages', { p_read: true }).catch(() => []);
+      setRemote(rows.map((r) => ({ ...r, id: `s${r.id}` })));
     })();
   }, []);
 
   const change = async (k: Kind, v: boolean) => {
     if (v && !(await allow())) { say('Messages are off for this app. Turn them on in your phone settings.'); }
     want({ [k]: v });
-    if (server && k === 'offers') {
-      const { data } = await server.auth.getUser();
-      if (data.user) await server.from('profiles').update({ say_offers: v }).eq('id', data.user.id);
-    }
+    if (live && k === 'offers' && (await account.signedIn())) await ask('say_offers', { p_on: v }).catch(() => say('That was not saved. Check your network.'));
   };
 
   const list: Row[] = [...remote, ...inbox].sort((a, b) => b.at - a.at);

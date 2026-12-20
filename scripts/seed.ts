@@ -4,7 +4,7 @@ import { products } from '@bokku/shared/catalog';
 import { stores } from '@bokku/shared/stores';
 
 const q = (s: string) => `'${s.replaceAll("'", "''")}'`;
-writeFileSync(new URL('../supabase/seed.sql', import.meta.url), `-- Made by npm run seed. Sample range and sample prices.
+writeFileSync(new URL('../server/db/3_seed.sql', import.meta.url), `-- Made by npm run seed. Sample range and sample prices.
 insert into public.stores (id, name, address, lat, lng) values
 ${stores.map((s) => `  (${q(s.id)}, ${q(s.name)}, ${q(s.address)}, ${s.lat}, ${s.lng})`).join(',\n')}
 on conflict (id) do update set name = excluded.name, address = excluded.address;
