@@ -39,6 +39,15 @@ def see(words, wait=25, exact=False):
 def tap(words, **k):
     x, y = see(words, **k); adb('shell', 'input', 'tap', str(x), str(y)); time.sleep(1.2)
 
+def allow(words, exact=False):
+    # Android's own question. Tap until it has really gone, because a slow phone can miss the first one.
+    see(words, exact=exact)
+    for _ in range(8):
+        p = find(words, exact)
+        if not p: return
+        adb('shell', 'input', 'tap', str(p[0]), str(p[1])); time.sleep(2.5)
+    raise SystemExit(f'{words} would not close')
+
 count = 0
 def shot(name):
     global count; count += 1
@@ -59,7 +68,7 @@ print('Shopper')
 adb('shell', 'monkey', '-p', SHOP, '-c', 'android.intent.category.LAUNCHER', '1')
 see('What should we call you', wait=90); shot('welcome')
 tap('Start with messages on'); time.sleep(1); shot('ask')
-tap('Allow', exact=True)
+allow('Allow', exact=True)
 see('nearly finished', wait=30); time.sleep(5); shot('home')
 n = adb('shell', 'dumpsys', 'notification', '--noredact')
 assert 'Welcome to Bokku Mart' in n, 'no welcome notification'
@@ -74,11 +83,11 @@ adb('shell', 'monkey', '-p', SHOP, '-c', 'android.intent.category.LAUNCHER', '1'
 tap('Pay and get pass'); see('Show this at the door'); time.sleep(1); shot('pass')
 code = next((n.get('text') for n in nodes() if re.fullmatch(r'[A-HJ-NP-Z2-9]{6}', n.get('text') or '')), None); print('  pass', code)
 adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); time.sleep(1); tap('Scan', exact=True); shot('scan'); tap('Turn on the camera'); time.sleep(1)
-tap('While using the app'); time.sleep(4); shot('camera'); alive(SHOP)
+allow('While using the app'); time.sleep(4); shot('camera'); alive(SHOP)
 
 print('Staff')
 adb('shell', 'monkey', '-p', STAFF, '-c', 'android.intent.category.LAUNCHER', '1'); time.sleep(6)
-if find('Allow', True): tap('Allow', exact=True)
+if find('Allow', True): allow('Allow', exact=True)
 see('orders to pack', wait=90); shot('queue')
 tap('Chidi'); tap('Start packing'); see('It is finished'); shot('packing')
 adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); time.sleep(1)
@@ -90,7 +99,7 @@ code('H4WTXE', 'Not packed yet'); shot('notready'); tap('Next person')
 code('ZZZZZZ', 'Not a pass'); shot('stopped'); tap('Next person')
 tap('Today', exact=True); see('app orders'); shot('today'); time.sleep(15)
 n = adb('shell', 'dumpsys', 'notification', '--noredact'); assert 'New order to pack' in n, 'no new order notification'; print('  new order notification is on the phone')
-tap('Door', exact=True); tap('Turn on the camera'); time.sleep(1); tap('While using the app'); time.sleep(4); shot('door')
+tap('Door', exact=True); tap('Turn on the camera'); time.sleep(1); allow('While using the app'); time.sleep(4); shot('door')
 alive(STAFF)
 
 print('Both apps on one phone')
@@ -112,7 +121,7 @@ tap('Open the order'); see('New shopper'); tap('Start packing'); see('It is fini
 print('Nearest store')
 adb('emu', 'geo', 'fix', '3.983', '6.584', check=False); view('bokkumart://'); tap('Done', exact=True) if find('Done', True) else None
 tap('Shop', exact=True); tap('Change store'); tap('Find the nearest one'); time.sleep(2)
-if find('While using the app'): tap('While using the app')
+if find('While using the app'): allow('While using the app')
 for _ in range(4): adb('emu', 'geo', 'fix', '3.983', '6.584', check=False); time.sleep(2)
 see('about', wait=40); shot('nearest'); tap('Close', exact=True)
 
