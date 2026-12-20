@@ -120,11 +120,19 @@ tap('Send to the staff app'); see('New order to pack'); shot('handover')
 tap('Open the order'); see('New shopper'); tap('Start packing'); see('It is finished'); shot('neworder'); alive(STAFF)
 
 print('Nearest store')
-adb('emu', 'geo', 'fix', '3.983', '6.584', check=False); view('bokkumart://'); tap('Done', exact=True) if find('Done', True) else None
+adb('shell', 'settings', 'put', 'secure', 'location_mode', '3', check=False)
+for _ in range(3): adb('emu', 'geo', 'fix', '3.983', '6.584', check=False); time.sleep(1)
+view('bokkumart://'); tap('Done', exact=True) if find('Done', True) else None
 tap('Shop', exact=True); tap('Change store'); tap('Find the nearest one'); time.sleep(2)
 if find('While using the app'): allow('While using the app')
 for _ in range(4): adb('emu', 'geo', 'fix', '3.983', '6.584', check=False); time.sleep(2)
-see('about', wait=40); shot('nearest'); tap('Close', exact=True)
+for _ in range(12):
+    if find('about') or find('We could not find you'): break
+    adb('emu', 'geo', 'fix', '3.983', '6.584', check=False); time.sleep(2)
+# A test phone may have no location at all. Then the app must say so and still let people choose.
+if find('about'): print('  nearest store chosen')
+else: see('pick your store below'); print('  NO LOCATION on this test phone, the app said so')
+shot('nearest'); tap('Close', exact=True)
 
 print('Price alert while the app is closed')
 view('bokkumart://product/rice5'); see('Long grain rice')

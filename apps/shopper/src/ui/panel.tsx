@@ -19,6 +19,19 @@ import { color, gutter } from '@bokku/shared/theme';
 
 const ease = { duration: 260, easing: Easing.out(Easing.cubic) };
 
+const within = <T,>(p: Promise<T>, ms: number) =>
+  Promise.race([p.catch(() => null), new Promise<null>((f) => setTimeout(() => f(null), ms))]);
+
+// Choosing a store needs no precision. A place from the last hour is enough, and a rough fix beats none indoors.
+async function whereAmI(): Promise<Location.LocationObject | null> {
+  return (
+    (await within(Location.getLastKnownPositionAsync({ maxAge: 3_600_000 }), 3000)) ??
+    (await within(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), 9000)) ??
+    (await within(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }), 9000)) ??
+    (await within(Location.getLastKnownPositionAsync(), 2000))
+  );
+}
+
 /** Slides over from the left: which store, past trips, price alerts. */
 export function Panel() {
   const { top, bottom } = useSafeAreaInsets();
@@ -61,7 +74,16 @@ export function Panel() {
         setNote('Location is off for this app. Pick your store below, or turn it on in Settings.');
         return;
       }
-      const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      if (!(await Location.hasServicesEnabledAsync())) {
+        setNote('Location is off on this phone. Turn it on, or pick your store below.');
+        return;
+      }
+      const spot = await whereAmI();
+      if (!spot) {
+        setNote('We could not find you. Step outside or check your signal, or pick your store below.');
+        return;
+      }
+      const { coords } = spot;
       const me = { lat: coords.latitude, lng: coords.longitude };
       setHere(me);
       setStore([...stores].sort((a, b) => km(me, a) - km(me, b))[0].id);
