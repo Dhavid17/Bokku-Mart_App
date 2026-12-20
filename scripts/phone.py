@@ -13,7 +13,8 @@ def adb(*a, binary=False, check=True):
 
 def nodes():
     for _ in range(6):
-        adb('shell', 'uiautomator', 'dump', '/sdcard/w.xml', check=False)
+        # Remove the last reading first, or a failed one would show an old screen.
+        adb('shell', 'rm -f /sdcard/w.xml; uiautomator dump /sdcard/w.xml', check=False)
         x = adb('shell', 'cat', '/sdcard/w.xml', check=False)
         if '<hierarchy' in x: return list(ET.fromstring(x[x.index('<'):]).iter('node'))
         time.sleep(1)
