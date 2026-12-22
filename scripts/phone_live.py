@@ -1,5 +1,5 @@
 """Installs both live apps, makes a real account on the live server, buys something, then deletes the account."""
-import json, os, re, secrets, time, urllib.request
+import json, os, re, secrets, time, urllib.error, urllib.request
 
 from phone_kit import *
 
@@ -11,10 +11,23 @@ def call(url, body=None, token=None):
     q = urllib.request.Request(url, None if body is None else json.dumps(body).encode(), h)
     return json.load(urllib.request.urlopen(q, timeout=30))
 
-word = 'plantain4' + secrets.token_hex(4)
-mail = f"phone{secrets.token_hex(5)}@{call(INBOX + '/domains')['hydra:member'][0]['domain']}"
-call(INBOX + '/accounts', {'address': mail, 'password': word})
-key = call(INBOX + '/token', {'address': mail, 'password': word})['token']
+word = 'Plantain4' + secrets.token_hex(5)
+
+def make_inbox():
+    # The free inbox service turns some requests down, so try a few times and say why.
+    for i in range(6):
+        for d in call(INBOX + '/domains')['hydra:member']:
+            if not d.get('isActive', True): continue
+            address = f"phone{secrets.token_hex(5)}@{d['domain']}"
+            try:
+                call(INBOX + '/accounts', {'address': address, 'password': word})
+                return address, call(INBOX + '/token', {'address': address, 'password': word})['token']
+            except urllib.error.HTTPError as e:
+                print('  inbox refused:', e.code, e.read()[:200])
+        time.sleep(5 + 5 * i)
+    raise SystemExit('the inbox service would not make an address')
+
+mail, key = make_inbox()
 
 def code():
     for _ in range(40):
