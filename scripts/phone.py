@@ -92,13 +92,20 @@ else: logs(); raise SystemExit('the price alert never came')
 view('bokkumart://product/rice5'); time.sleep(4); see('8,450'); shot('newprice'); alive(SHOP)
 print('Wallet, rewards and the game')
 view('bokkumart://wallet'); see('In your wallet')
-# The note after a top up shows for a moment only, so count the lines in the wallet history instead.
-added = lambda: sum(1 for n in nodes() if (n.get('text') or '') == '+₦5,000')
-before = added(); tap('Add ₦5,000', exact=True)
-for _ in range(15):
-    if added() > before: break
+# The note after a top up shows for a moment only, so read the balance, the highest amount on the screen.
+def balance():
+    found = []
+    for n in nodes():
+        for t in ((n.get('text') or ''), (n.get('content-desc') or '')):
+            m = re.fullmatch(r'([\d,]+) naira', t.strip())
+            if m: found.append((int(re.findall(r'\d+', n.get('bounds'))[1]), int(m.group(1).replace(',', ''))))
+    return min(found)[1] if found else None
+before = balance(); print('  balance before', before); tap('Add ₦5,000', exact=True)
+for _ in range(20):
+    now = balance()
+    if before is not None and now == before + 5000: break
     time.sleep(1)
-else: raise SystemExit('the top up never reached the wallet')
+else: raise SystemExit(f'the top up never reached the wallet: {before} then {now}')
 print('  ₦5,000 is in the wallet'); shot('wallet')
 view('bokkumart://rewards'); see('points to spend'); shot('rewards')
 view('bokkumart://game'); see('Which costs less')
