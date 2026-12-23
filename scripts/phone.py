@@ -91,7 +91,15 @@ for _ in range(36):
 else: logs(); raise SystemExit('the price alert never came')
 view('bokkumart://product/rice5'); time.sleep(4); see('8,450'); shot('newprice'); alive(SHOP)
 print('Wallet, rewards and the game')
-view('bokkumart://wallet'); see('In your wallet'); tap('Add ₦5,000'); see('is in your wallet'); shot('wallet')
+view('bokkumart://wallet'); see('In your wallet')
+# The note after a top up shows for a moment only, so count the lines in the wallet history instead.
+added = lambda: sum(1 for n in nodes() if (n.get('text') or '') == '+₦5,000')
+before = added(); tap('Add ₦5,000', exact=True)
+for _ in range(15):
+    if added() > before: break
+    time.sleep(1)
+else: raise SystemExit('the top up never reached the wallet')
+print('  ₦5,000 is in the wallet'); shot('wallet')
 view('bokkumart://rewards'); see('points to spend'); shot('rewards')
 view('bokkumart://game'); see('Which costs less')
 for i in range(5):
