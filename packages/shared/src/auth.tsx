@@ -2,6 +2,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { Button, Press, Txt } from './kit';
+import { switchMode } from './mode';
 import { account, type Session } from './server';
 import { color, font } from './theme';
 
@@ -94,6 +95,7 @@ export function SignIn({ canJoin = true, note }: { canJoin?: boolean; note?: str
         {step === 'in' && <Link label="I forgot my password" onPress={() => to('forgot')} />}
         {needsCode && <Link label="Send a new code" onPress={() => void (busy || again())} />}
         {step !== 'in' && <Link label="Back to sign in" onPress={() => to('in')} />}
+        {step === 'in' && <Link label="Try the demo with sample data" onPress={() => void switchMode('demo')} />}
       </View>
     </View>
   );

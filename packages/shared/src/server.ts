@@ -1,10 +1,9 @@
+import { demo, hasServer, url } from './mode';
 import { vault } from './session';
 
 // The address is public by design. What each person may do is decided on the server and in the database.
-const url = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/+$/, '');
-
-/** With no server set, the app runs in pitch mode with sample data and no accounts. */
-export const live = /^https:\/\/|^http:\/\/(127\.0\.0\.1|localhost):/.test(url);
+// In the demo, or with no server set, the app runs on sample data with no accounts.
+export const live = hasServer && !demo;
 
 export type User = { id: string; email: string };
 export type Session = { token: string; user: User };

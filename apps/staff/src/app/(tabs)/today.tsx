@@ -8,6 +8,7 @@ import { done } from '@bokku/shared/feel';
 import { Button, Gap, Press, Price, Row, Txt } from '@bokku/shared/kit';
 import { digits, naira, plural } from '@bokku/shared/money';
 import { Pack } from '@bokku/shared/pack';
+import { hasServer, switchMode } from '@bokku/shared/mode';
 import { account, ask, live } from '@bokku/shared/server';
 import { store, stores } from '@bokku/shared/stores';
 import { color } from '@bokku/shared/theme';
@@ -163,6 +164,7 @@ export default function TodayTab() {
         </View>
       )}
       {live && <><Gap h={30} /><Button tone="quiet" label="Sign out" onPress={() => void account.signOut()} /></>}
+      {!live && hasServer && <><Gap h={30} /><Txt v="small" c={color.inkSoft}>This is the demo. Orders and passes here are samples.</Txt><Gap h={10} /><Button tone="quiet" label="Leave the demo and sign in" onPress={() => void switchMode('live')} /></>}
     </Frame>
   );
 }

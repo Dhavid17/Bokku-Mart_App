@@ -1,4 +1,4 @@
-"""Installs both pitch apps on a real Android system, uses them, and fails on any crash."""
+"""Installs both apps on a real Android system, opens the demo in each, uses them, and fails on any crash."""
 import re, time
 
 from phone_kit import *
@@ -8,7 +8,10 @@ for a in ('shopper', 'staff'): print(a, adb('install', '-r', f'{apks}/bokku-{a}-
 
 print('Shopper')
 adb('shell', 'monkey', '-p', SHOP, '-c', 'android.intent.category.LAUNCHER', '1')
-see('What should we call you', wait=90); shot('welcome')
+# The app opens on the real service. The welcome screen offers the demo, which restarts the app.
+see('What should we call you', wait=90); shot('welcome-live')
+tap('Just looking? Try the demo'); time.sleep(6)
+see('This is the demo', wait=90); shot('welcome')
 tap('Start with messages on'); time.sleep(1); shot('ask')
 allow('Allow', exact=True)
 see('nearly finished', wait=30); time.sleep(5); shot('home')
@@ -29,6 +32,7 @@ allow('While using the app'); time.sleep(4); shot('camera'); alive(SHOP)
 
 print('Staff')
 adb('shell', 'monkey', '-p', STAFF, '-c', 'android.intent.category.LAUNCHER', '1'); time.sleep(6)
+see('Try the demo with sample data', wait=90); shot('staff-signin'); tap('Try the demo with sample data'); time.sleep(6)
 if find('Allow', True): allow('Allow', exact=True)
 see('orders to pack', wait=90); shot('queue')
 tap('Chidi'); tap('Start packing'); see('It is finished'); shot('packing')

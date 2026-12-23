@@ -11,6 +11,7 @@ import { product } from '@bokku/shared/catalog';
 import { km, stores } from '@bokku/shared/stores';
 import { tick } from '@bokku/shared/feel';
 import { naira } from '@bokku/shared/money';
+import { hasServer, switchMode } from '@bokku/shared/mode';
 import { live } from '@bokku/shared/server';
 import { useApp, useUi } from '@/state/store';
 import { Button, Gap, Glyph, IconButton, Press, Row, Txt } from '@bokku/shared/kit';
@@ -115,6 +116,12 @@ export function Panel() {
             ] as const).map(([to, label]) => (
               <Press key={to} dip={0.99} onPress={() => { tick(); go(to as Href); }} style={s.link}><Txt v="title">{label}</Txt></Press>
             ))}
+            {hasServer && (
+              <Press dip={0.99} onPress={() => { tick(); void switchMode(live ? 'demo' : 'live'); }} style={s.link}>
+                <Txt v="title">{live ? 'Try the demo' : 'Leave the demo'}</Txt>
+                <Txt v="small" c={color.inkSoft}>{live ? 'Sample data, no account. Your real basket stays as it is.' : 'You are on sample data. Go back to the real app.'}</Txt>
+              </Press>
+            )}
             <Gap h={22} />
             <Txt v="title">Your store</Txt>
             <Gap h={12} />

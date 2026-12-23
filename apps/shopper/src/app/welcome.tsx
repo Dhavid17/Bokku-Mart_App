@@ -3,11 +3,13 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Field } from '@bokku/shared/auth';
+import { Field, Link } from '@bokku/shared/auth';
 import { product } from '@bokku/shared/catalog';
 import { done } from '@bokku/shared/feel';
 import { Button, Txt } from '@bokku/shared/kit';
+import { hasServer, switchMode } from '@bokku/shared/mode';
 import { Pack } from '@bokku/shared/pack';
+import { live } from '@bokku/shared/server';
 import { color, gutter } from '@bokku/shared/theme';
 import { allow, tell } from '@/lib/notices';
 import { useApp } from '@/state/store';
@@ -52,6 +54,8 @@ export default function Welcome() {
           <Field label="What should we call you?" value={name} onChangeText={setName} autoComplete="given-name" maxLength={40} returnKeyType="done" />
           <Button tone="ink" label="Start with messages on" onPress={() => start(true)} />
           <Button tone="yellow" label="Start without messages" onPress={() => start(false)} style={{ minHeight: 48 }} />
+          {hasServer && !live && <Txt v="small" c={color.inkSoft}>This is the demo. Prices, stock and orders are samples and no money moves.</Txt>}
+          {live && <Link label="Just looking? Try the demo" onPress={() => void switchMode('demo')} />}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

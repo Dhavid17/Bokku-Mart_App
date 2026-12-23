@@ -259,7 +259,8 @@ export const useApp = create<State>()(
       feed: (prices, stock) => { applyPrices(prices); set({ stock }); },
     }),
     {
-      name: 'bokku.v2',
+      // The demo keeps its own copy so sample orders never mix with a real account.
+      name: live ? 'bokku.v2' : 'bokku.demo.v2',
       storage,
       partialize: ({ basket, orders, rules, autoAdded, settings, budget, storeId, watches, name, greeted, wants, basketAt, planned, inbox, returns, ifMissing, bellFor, drops, prices, learned, stock, wallet, pointsLog, plays, claimed, payWith }) => ({
         wallet, pointsLog, plays, claimed, payWith,

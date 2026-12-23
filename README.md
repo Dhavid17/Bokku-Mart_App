@@ -10,9 +10,16 @@ Two phone apps and one secure backend for a Nigerian discount supermarket.
 
 This is a concept. It is not an official Bokku Mart product. Products, prices and orders are samples. Get written permission from the company before you publish it under their name.
 
-## Pitch mode
+## The demo
 
-The files with pitch in their name have no server. With no server set, both apps run on sample data. No money moves. A pass made on the shopper phone scans on the staff phone, so you can show the whole trip with two phones:
+There are two APK files, bokku-shopper.apk and bokku-staff.apk. Each opens on the live service and also holds a demo on sample data, with no account and no network. No money moves in the demo.
+
+* Shopper: tap Just looking? Try the demo on the welcome screen, or Try the demo in the menu. Leave it from the same menu.
+* Staff: tap Try the demo with sample data on the sign in screen. Leave it at the bottom of Today.
+
+Switching restarts the app. The demo keeps its own basket and orders, so it never touches a real account. A build made with no server set always runs the demo.
+
+A pass made on the shopper phone scans on the staff phone, so you can show the whole trip with two phones:
 
 With only one phone, install both apps on it and tap Show it in the staff app under the code.
 

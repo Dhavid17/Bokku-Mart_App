@@ -53,7 +53,7 @@ The live server gives a real pass without taking money until a Paystack key is s
 
 ## Pitch mode is not secure
 
-The pitch APK has no server. Its pass codes can be copied and prove nothing. Use it to show the idea, never at a real door.
+The demo in each APK talks to no server. Its pass codes can be copied and prove nothing. Use it to show the idea, never at a real door.
 
 ## Found a problem?
 

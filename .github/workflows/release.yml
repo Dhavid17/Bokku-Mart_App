@@ -19,12 +19,11 @@ jobs:
       fail-fast: false
       matrix:
         app: [shopper, staff]
-        mode: [live, pitch]
     env:
-      # A public address. The pitch version has none, so it runs on sample data with no network.
-      EXPO_PUBLIC_API_URL: "${{ matrix.mode == 'live' && 'https://br-restless-band-bh7yif9w-api.compute.c-10.eu-central-1.aws.neon.tech' || '' }}"
-      FILE: "bokku-${{ matrix.app }}${{ matrix.mode == 'pitch' && '-pitch' || '' }}"
-      TEST_FILE: "bokku-${{ matrix.app }}${{ matrix.mode == 'live' && '-live' || '' }}-emulator"
+      # A public address. Each app also holds a demo on sample data that needs no network.
+      EXPO_PUBLIC_API_URL: https://br-restless-band-bh7yif9w-api.compute.c-10.eu-central-1.aws.neon.tech
+      FILE: "bokku-${{ matrix.app }}"
+      TEST_FILE: "bokku-${{ matrix.app }}-emulator"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -65,9 +64,9 @@ jobs:
           "$T/aapt2" dump xmltree "$A" --file AndroidManifest.xml | grep -E 'allowBackup|usesCleartextTraffic' 
           ls -lh "$RUNNER_TEMP/out"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: "apk-${{ matrix.app }}-${{ matrix.mode }}", path: "${{ runner.temp }}/out/${{ env.FILE }}.apk", retention-days: 60 }
+        with: { name: "apk-${{ matrix.app }}", path: "${{ runner.temp }}/out/${{ env.FILE }}.apk", retention-days: 60 }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: "test-only-${{ matrix.app }}-${{ matrix.mode }}", path: "${{ runner.temp }}/out/*-emulator.apk", retention-days: 7 }
+        with: { name: "test-only-${{ matrix.app }}", path: "${{ runner.temp }}/out/*-emulator.apk", retention-days: 7 }
   phone:
     needs: build
     permissions: { contents: read, actions: read }
@@ -86,13 +85,14 @@ jobs:
         run: |
           cd apks && sha256sum ./*.apk > sha256.txt
           cat > notes.md <<'N'
-          Two Android apps that share one live server, plus a version of each that works with no internet.
+          Two Android apps that share one live server.
 
           * bokku-shopper.apk is the app for shoppers
           * bokku-staff.apk is the app for store staff
-          * bokku-shopper-pitch.apk and bokku-staff-pitch.apk run on sample data with no accounts and no network
 
-          On the phone, open the file and allow installs from your browser when Android asks. If an older copy is installed, remove it first. The live and pitch versions replace each other.
+          Each one also holds a demo on sample data with no account and no network. Open it from the welcome or sign in screen, and leave it from the menu (shopper) or the Today tab (staff).
+
+          On the phone, open the file and allow installs from your browser when Android asks. If an older copy is installed, remove it first.
 
           No money moves in this version. This is a concept and not an official Bokku Mart product.
           N

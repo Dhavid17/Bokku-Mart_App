@@ -58,7 +58,7 @@ def press(words):
 
 for p in (SHOP, STAFF): adb('uninstall', p, check=False)
 adb('logcat', '-c')
-for a in ('shopper', 'staff'): print(a, adb('install', f'{apks}/bokku-{a}-live-emulator.apk').strip())
+for a in ('shopper', 'staff'): print(a, adb('install', f'{apks}/bokku-{a}-emulator.apk').strip())
 
 print('Live shopper')
 adb('shell', 'monkey', '-p', SHOP, '-c', 'android.intent.category.LAUNCHER', '1')

@@ -18,7 +18,8 @@
     "./qr": "./src/qr.tsx",
     "./meter": "./src/meter.tsx",
     "./auth": "./src/auth.tsx",
-    "./rewards": "./src/rewards.ts"
+    "./rewards": "./src/rewards.ts",
+    "./mode": "./src/mode.ts"
   },
   "type": "module"
 }
