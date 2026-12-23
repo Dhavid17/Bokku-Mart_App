@@ -25,7 +25,10 @@ def make_inbox():
             except urllib.error.HTTPError as e:
                 print('  inbox refused:', e.code, e.read()[:200])
         time.sleep(5 + 5 * i)
-    raise SystemExit('the inbox service would not make an address')
+    # The throwaway inbox is someone else's free service. When it is down, say so plainly
+    # and skip this check, so the APKs are not marked broken for a problem outside them.
+    print('::warning::Live phone test skipped: the free inbox service (mail.tm) would not make an address.')
+    raise SystemExit(0)
 
 mail, key = make_inbox()
 
