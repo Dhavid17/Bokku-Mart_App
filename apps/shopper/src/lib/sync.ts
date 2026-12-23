@@ -2,6 +2,7 @@ import type { Level } from '@bokku/shared/catalog';
 import { account, ask, live, payFor } from '@bokku/shared/server';
 import { useApp } from '@/state/store';
 import { canPush, tell } from './notices';
+import { loadRewards } from './rewards';
 import type { Order } from './refill';
 
 /** Today's prices and what is finished at the chosen store. Works without an account. */
@@ -40,12 +41,13 @@ export async function loadNews(): Promise<void> {
 }
 
 /** Places the order, then gets the address of Paystack's own page. Card details never touch this app. */
-export async function payLive(mode: Order['mode'], key: string): Promise<{ id: string; url?: string }> {
+export async function payLive(mode: Order['mode'], key: string, wallet = false): Promise<{ id: string; url?: string }> {
   const s = useApp.getState();
   const { id } = await ask<{ id: string; total: number }>('place_order', {
     p_key: key, p_store: s.storeId, p_mode: mode, p_if_missing: s.ifMissing,
     p_lines: Object.entries(s.basket).map(([id, qty]) => ({ id, qty })),
   });
+  if (wallet) { await ask('pay_with_wallet', { p_order: id }); void loadRewards(); return { id }; }
   const r = await payFor(id);
   if (r.paid) return { id };
   if (!r.url?.startsWith('https://checkout.paystack.com/')) throw new Error('Payment could not start. Try again.');
@@ -67,6 +69,7 @@ export function saveBasketSoon(): void {
 export async function signOut(): Promise<void> {
   await account.signOut();
   newest = null;
+  useApp.setState({ rewards: null });
   // Leave nothing personal behind on a shared phone.
   useApp.setState({ orders: [], inbox: [], planned: [], basket: {}, returns: [], watches: {}, bellFor: {}, rules: {}, name: '' });
 }

@@ -53,6 +53,7 @@ async function post<T>(path: string, body: object): Promise<T> {
 /** Calls one server function and returns its answer, or throws words a person can read. */
 export const ask = <T = void>(name: string, args: Record<string, unknown> = {}) => post<T>(`/ask/${name}`, args);
 export const payFor = (order: string) => post<{ url?: string; paid?: boolean }>('/pay', { order });
+export const topUp = (amount: number) => post<{ id: string; url?: string; paid?: boolean }>('/wallet/topup', { amount });
 export const second = {
   begin: () => post<{ ready: boolean; secret?: string }>('/second/begin', {}),
   check: (code: string) => post('/second/check', { code }),

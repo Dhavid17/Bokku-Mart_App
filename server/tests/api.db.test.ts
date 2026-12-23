@@ -129,6 +129,40 @@ test('practice payment works only on a server with no Paystack key', async () =>
   assert.equal((await post('/paystack', body, undefined, { 'x-paystack-signature': createHmac('sha512', '').update(body).digest('hex') }, practice)).status, 401, 'no key never means open');
 });
 
+test('wallet: practice top up, pay from it, and a signed webhook for a top up', async () => {
+  const t = await join('kemi', practice);
+  for (const amount of ['5000', 499, 5000.5, null]) assert.equal((await post('/wallet/topup', { amount }, t, {}, practice)).status, 400, String(amount));
+  assert.equal((await post('/wallet/topup', { amount: 5000 }, undefined, {}, practice)).status, 401);
+  const up = await post('/wallet/topup', { amount: 5000 }, t, {}, practice);
+  assert.equal(up.body.paid, true);
+  const o = (await place(t, 'aisle', practice)).body;
+  assert.equal((await post('/ask/pay_with_wallet', { p_order: o.id }, t, {}, practice)).status, 200);
+  const r = (await post('/ask/my_rewards', {}, t, {}, practice)).body;
+  assert.equal(r.balance, 2000);
+  assert.equal(r.points, 130);
+  assert.equal((await post('/ask/topup_confirmed', {}, t, {}, practice)).status, 404, 'the server only call has no door');
+  // A real card top up, told by Paystack.
+  const [{ id: who }] = (await s.pool.query(`select id from neon_auth."user" where email = 'ada@test.ng'`)).rows;
+  const [{ id: topup }] = (await s.pool.query('insert into app.topups (user_id, amount) values ($1, 2500) returning id', [who])).rows;
+  const body = JSON.stringify({ event: 'charge.success', data: { id: 77, status: 'success', amount: 250000, currency: 'NGN', metadata: { topup } } });
+  const sig = { 'x-paystack-signature': createHmac('sha512', KEY).update(body).digest('hex') };
+  assert.equal((await post('/paystack', body.replace('250000', '2500000'), undefined, sig)).status, 401);
+  const before = (await post('/ask/my_rewards', {}, ada)).body.balance;
+  for (let i = 0; i < 2; i++) assert.equal((await post('/paystack', body, undefined, sig)).status, 200);
+  assert.equal((await post('/ask/my_rewards', {}, ada)).body.balance, before + 2500);
+});
+
+test('the game and tasks over the wire', async () => {
+  const g = (await post('/ask/game_today', {}, ada)).body;
+  assert.equal(g.rounds.length, 5);
+  const r = await post('/ask/game_play', { p_picks: g.rounds.map((x: string[]) => x[0]) }, ada);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.answers.length, 5);
+  assert.equal((await post('/ask/game_play', { p_picks: g.rounds.map((x: string[]) => x[0]) }, ada)).status, 409);
+  assert.equal((await post('/ask/claim_task', { p_task: 'big' }, ada)).status, 409);
+  assert.equal((await post('/ask/redeem_points', { p_blocks: 1000 }, ada)).status, 400);
+});
+
 test('staff doors are closed to shoppers, and a pass opens once', async () => {
   for (const f of ['staff_queue', 'manager_today']) assert.equal((await post(`/ask/${f}`, {}, ada)).status, 403);
   assert.equal((await post('/ask/my_job', {}, ada)).body, null);

@@ -36,6 +36,8 @@ async function order(who: string, mode = 'collect', lines = [{ id: 'bread', qty:
 }
 const pay = async (o: { id: string; total: number }, event = randomUUID(), kobo = o.total * 100, cur = 'NGN') =>
   (await as(server, 'select public.payment_confirmed($1, $2, $3, $4) r', [event, o.id, kobo, cur]))[0].r;
+const wallet = async (n: string) => (await as(me(n), 'select public.my_rewards() r'))[0].r.balance as number;
+const points = async (n: string) => (await as(me(n), 'select public.my_rewards() r'))[0].r.points as number;
 const check = async (who: Who, pass: string) => (await as(who, 'select public.staff_check($1) r', [pass]))[0].r;
 const passOf = async (who: string, oid: string) => (await as(me(who), 'select * from public.passes where order_id = $1', [oid]))[0];
 
@@ -142,7 +144,9 @@ test('a payment must match, and counts once', async () => {
   const event = randomUUID();
   assert.equal(await pay(o, event), 'paid');
   assert.equal(await pay(o, event), 'seen');
-  assert.equal(await pay(o), 'refused');
+  const before = await wallet('ada');
+  assert.equal(await pay(o), 'to wallet', 'a second card payment for a paid order is kept, not lost');
+  assert.equal(await wallet('ada'), before + o.total);
 });
 
 test('a pass opens the right door once', async () => {
@@ -226,7 +230,10 @@ test('manager tools need the role and the second step', async () => {
   await no(set(me('boss'), 'faraway@test.ng'), 'PT409');
   await no(set(me('boss'), 'bola@test.ng', 'owner'), '23514');
   await set(me('boss'), 'bola@test.ng');
+  const was = await wallet('ada');
   await as(me('boss'), 'select public.manager_refund($1)', [t.returns[0].id]);
+  assert.equal(await wallet('ada'), was + t.returns[0].amount, 'the refund lands in the wallet');
+  assert.ok(t.returns[0].amount > 0);
   await no(as(me('boss'), 'select public.manager_refund($1)', [t.returns[0].id]), 'PT404');
 });
 
@@ -268,6 +275,109 @@ test('push tokens are checked and never listed', async () => {
   assert.equal((await as(server, 'select * from public.take_pushes(100)')).length, 0, 'each message goes once');
 });
 
+test('wallet: only the server adds money, and only what was paid', async () => {
+  assert.equal(await wallet('bola'), 0);
+  for (const q of ['select * from app.wallet_moves', 'select * from app.topups', 'select * from app.points_moves',
+    `insert into app.wallet_moves (user_id, amount, kind, ref, note) values ('${id.bola}', 1000000, 'topup', 'x', 'x')`,
+    `select app.move_money('${id.bola}', 100000, 'topup', 'free', 'x')`, `select app.give_points('${id.bola}', 9999, 'task', 'free', 'x')`,
+    `select public.topup_confirmed('e', gen_random_uuid(), 100, 'NGN')`]) await no(as(me('bola'), q), DENIED);
+  await no(as(anon, 'select public.my_rewards()'), DENIED);
+  for (const n of [0, 499, 100001, -5000]) await no(as(me('bola'), 'select public.topup_start($1)', [n]), 'PT400');
+  const [{ t }] = await as(me('bola'), 'select public.topup_start(5000) t');
+  const up = async (e: string, kobo: number, cur = 'NGN') => (await as(server, 'select public.topup_confirmed($1, $2, $3, $4) r', [e, t, kobo, cur]))[0].r;
+  assert.equal(await up(randomUUID(), 499900), 'refused');
+  assert.equal(await up(randomUUID(), 500000, 'USD'), 'refused');
+  assert.equal(await wallet('bola'), 0);
+  const e = randomUUID();
+  assert.equal(await up(e, 500000), 'paid');
+  assert.equal(await up(e, 500000), 'seen');
+  assert.equal(await up(randomUUID(), 500000), 'refused', 'one top up pays once');
+  assert.equal(await wallet('bola'), 5000);
+  await no(as(me('ada'), 'select public.topup_to_pay($1)', [t]), 'PT404');
+});
+
+test('paying from the wallet: exact, once, and never below zero', async () => {
+  const o = await order('bola', 'aisle', [{ id: 'bread', qty: 1 }]);
+  await no(as(me('ada'), 'select public.pay_with_wallet($1)', [o.id]), 'PT404');
+  const had = await points('bola');
+  await as(me('bola'), 'select public.pay_with_wallet($1)', [o.id]);
+  assert.equal(await wallet('bola'), 3500);
+  assert.ok(await passOf('bola', o.id), 'a pass is made');
+  await no(as(me('bola'), 'select public.pay_with_wallet($1)', [o.id]), 'PT409');
+  assert.equal(await points('bola'), had + 15, 'one point per ₦100');
+  assert.ok((await as(me('bola'), 'select public.my_rewards() r'))[0].r.pointsLog.some((m: any) => m.kind === 'welcome'), 'the welcome gift is there');
+  // Two phones spend the same ₦3,500 at the same moment.
+  const a = await order('bola', 'aisle', [{ id: 'bread', qty: 2 }]);
+  const b = await order('bola', 'aisle', [{ id: 'bread', qty: 2 }]);
+  const two = [new pg.Client(url.replace(/\/[^/]*$/, `/${name}`)), new pg.Client(url.replace(/\/[^/]*$/, `/${name}`))];
+  await Promise.all(two.map((c) => c.connect()));
+  const tries = await Promise.allSettled(two.map(async (c, i) => {
+    await c.query('begin');
+    try {
+      await c.query('select app.enter($1)', [token.bola]);
+      await c.query('set local role bokku_user');
+      await c.query('select public.pay_with_wallet($1)', [[a, b][i].id]);
+      await c.query('commit');
+    } catch (err) { await c.query('rollback'); throw err; }
+  }));
+  await Promise.all(two.map((c) => c.end()));
+  assert.deepEqual(tries.map((x) => x.status).sort(), ['fulfilled', 'rejected']);
+  assert.equal(await wallet('bola'), 500);
+});
+
+test('tasks pay out once a week, and only when done', async () => {
+  const tasks = (await as(me('bola'), 'select public.my_rewards() r'))[0].r.tasks;
+  assert.equal(tasks.find((t: any) => t.id === 'twice').progress, 2, 'capped at the goal');
+  await no(as(me('bola'), `select public.claim_task('big')`), 'PT409');
+  await no(as(me('bola'), `select public.claim_task('nope')`), 'PT404');
+  const p = await points('bola');
+  assert.equal((await as(me('bola'), `select public.claim_task('twice') r`))[0].r, 60);
+  await no(as(me('bola'), `select public.claim_task('twice')`), 'PT409');
+  assert.equal(await points('bola'), p + 60);
+  await no(as(me('bola'), `select public.claim_task('packed')`), 'PT409');
+});
+
+test('points turn into wallet money in steps of 500', async () => {
+  await no(as(me('bola'), 'select public.redeem_points(1)'), 'PT409');
+  for (const n of [0, -1, 101]) await no(as(me('bola'), 'select public.redeem_points($1)', [n]), 'PT400');
+  await db.query(`insert into app.points_moves (user_id, amount, kind, ref, note) values ($1, 1000, 'task', 'test gift', 'x')`, [id.bola]);
+  const [m, p] = [await wallet('bola'), await points('bola')];
+  assert.equal((await as(me('bola'), 'select public.redeem_points(2) r'))[0].r, 1000);
+  assert.equal(await wallet('bola'), m + 1000);
+  assert.equal(await points('bola'), p - 1000);
+});
+
+test('the daily game: answers stay hidden, the score is the server\'s, one play a day', async () => {
+  const g = (await as(me('bola'), 'select public.game_today() r'))[0].r;
+  assert.equal(g.rounds.length, 5);
+  assert.equal(g.answers, null, 'no answers before playing');
+  const prices = Object.fromEntries((await db.query('select id, price from public.products')).rows.map((r) => [r.id, r.price]));
+  for (const [a, b] of g.rounds) assert.notEqual(prices[a], prices[b]);
+  const right = g.rounds.map(([a, b]: string[]) => (prices[a] < prices[b] ? a : b));
+  await no(as(me('bola'), 'select public.game_play($1)', [JSON.stringify(right.slice(0, 4))]), 'PT400');
+  await no(as(me('bola'), 'select public.game_play($1)', ['"x"']), 'PT400');
+  const p = await points('bola');
+  const r = (await as(me('bola'), 'select public.game_play($1) r', [JSON.stringify(right)]))[0].r;
+  assert.deepEqual([r.score, r.points], [5, 30]);
+  await no(as(me('bola'), 'select public.game_play($1)', [JSON.stringify(right)]), 'PT409');
+  assert.equal(await points('bola'), p + 30);
+  const mine = (await as(me('bola'), 'select public.my_rewards() r'))[0].r;
+  assert.deepEqual([mine.playedToday, mine.streak], [true, 1]);
+  const wrong = g.rounds.map(([a, b]: string[]) => (prices[a] < prices[b] ? b : a));
+  assert.equal((await as(me('packer'), 'select public.game_play($1) r', [JSON.stringify(wrong)]))[0].r.points, 0);
+});
+
+test('managers change prices within limits, and price alerts fire', async () => {
+  await no(as(me('packer'), `select public.manager_set_price('sugar', 900)`), 'PT403');
+  const [{ price }] = (await db.query(`select price from public.products where id = 'sugar'`)).rows;
+  await as(me('bola'), `select public.watch_price('sugar', $1)`, [price - 100]);
+  for (const n of [price * 2 + 1, Math.floor(price / 2) - 1, 0]) await no(as(me('boss'), 'select public.manager_set_price($1, $2)', ['sugar', n]), 'PT400');
+  await as(me('boss'), 'select public.manager_set_price($1, $2)', ['sugar', price - 200]);
+  const said = (await as(me('bola'), 'select public.my_messages(false) r'))[0].r.map((m: any) => m.title);
+  assert.ok(said.some((t: string) => t.startsWith('Granulated sugar') || /sugar/i.test(t)), said.join(', '));
+  assert.equal((await db.query(`select count(*)::int n from app.audit where action = 'price changed'`)).rows[0].n, 1);
+});
+
 test('sign in tokens: made up, ended, blocked and signed out ones are nobody', async () => {
   const who = async (t: string | null) => (await db.query('select app.enter($1) r', [t])).rows[0].r;
   assert.equal((await who(token.bola)).email, 'bola@test.ng');
@@ -285,6 +395,8 @@ test('deleting an account removes the person and keeps the books', async () => {
   const before = (await db.query('select count(*)::int n from public.orders')).rows[0].n;
   await no(as(me('ada'), 'select public.delete_my_account()'), 'PT409');
   await db.query(`update public.orders set status = 'done' where status in ('paid', 'packing', 'ready')`);
+  await no(as(me('ada'), 'select public.delete_my_account()'), /in your wallet/);
+  await db.query(`insert into app.wallet_moves (user_id, amount, kind, ref, note) values ($1, -app.balance($1), 'spend', 'test spend', 'x')`, [id.ada]);
   await as(me('ada'), 'select public.delete_my_account()');
   assert.equal((await db.query('select 1 from public.profiles where id = $1', [id.ada])).rowCount, 0);
   assert.equal((await db.query('select count(*)::int n from public.orders')).rows[0].n, before);

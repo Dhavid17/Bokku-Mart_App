@@ -13,6 +13,8 @@ import { digits, listWords, naira, plural } from '@bokku/shared/money';
 import { account, live } from '@bokku/shared/server';
 import { writeList } from '@/lib/reader';
 import { loadOrders, payLive } from '@/lib/sync';
+import { useRewards } from '@/lib/rewards';
+import { pointsFor } from '@bokku/shared/rewards';
 import { useApp, useUi } from '@/state/store';
 import { Button, Gap, IconButton, Glyph, Press, Price, Row, Stepper, Txt } from '@bokku/shared/kit';
 import { Meter } from '@bokku/shared/meter';
@@ -22,7 +24,9 @@ import { maxWidth } from '@/ui/shelf';
 import { color, font, gutter } from '@bokku/shared/theme';
 
 export default function Basket() {
-  const { basket, budget, setBudget, setQty, swap, storeId, checkout, ifMissing, stock, say, practice } = useApp();
+  const { basket, budget, setBudget, setQty, swap, storeId, checkout, ifMissing, stock, say, practice, payWith } = useApp();
+  const rewards = useRewards();
+  const balance = rewards?.balance ?? 0;
   const [busy, setBusy] = useState(false);
   // Kept until the order goes through, so a double tap or a retry never makes two orders.
   const key = useRef('');
@@ -33,6 +37,7 @@ export default function Basket() {
   const [mode, setMode] = useState<'aisle' | 'collect'>('aisle');
   const ids = Object.keys(basket);
   const sum = total(basket);
+  const byWallet = payWith === 'wallet' && balance >= sum;
   const n = count(basket);
   const tip = budget ? suggestSwap(basket, budget) : null;
 
@@ -43,12 +48,12 @@ export default function Basket() {
   const gone = ids.filter((id) => stock[id] === 'none');
 
   const pay = async () => {
-    if (!live) { done(); router.push(`/pass/${checkout(mode)}`); return; }
+    if (!live) { done(); router.push(`/pass/${checkout(mode, byWallet)}`); return; }
     if (!(await account.signedIn())) { router.push('/account'); return; }
     setBusy(true);
     try {
       key.current ||= randomUUID();
-      const { id, url } = await payLive(mode, key.current);
+      const { id, url } = await payLive(mode, key.current, byWallet);
       if (url) await WebBrowser.openBrowserAsync(url);
       // The webhook, not this phone, decides whether it was paid.
       for (let i = 0; i < 6; i++) {
@@ -200,14 +205,36 @@ export default function Basket() {
                   ))}
                 </View>
               )}
-              <Txt v="small" c={color.inkSoft} style={{ marginTop: 12 }}>{live && !practice ? 'You pay on Paystack. We never see your card.' : 'This is a demo. No money will leave your account.'}</Txt>
+              <View style={{ marginTop: 22 }}>
+                <Txt v="title" accessibilityRole="header">How you pay</Txt>
+                <Gap h={6} />
+                {([
+                  ['card', 'Card or bank transfer', live && !practice ? 'On Paystack. We never see your card.' : 'This is a demo. No money will leave your account.'],
+                  ['wallet', rewards ? `Bokku wallet, ${naira(balance)}` : 'Bokku wallet', !rewards ? 'Sign in to use your wallet.' : balance >= sum ? `${naira(balance - sum)} left after this. One tap, no card.` : `Add ${naira(sum - balance)} to pay with it.`],
+                ] as const).map(([id, title, note]) => {
+                  const on = id === 'card' ? !byWallet : byWallet;
+                  const short = id === 'wallet' && balance < sum;
+                  return (
+                    <Press key={id} dip={0.99} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on}
+                      onPress={() => { tick(); if (short && rewards) { router.push('/wallet'); return; } if (rewards || id === 'card') useApp.setState({ payWith: id }); }}
+                      style={[s.mode, on && { backgroundColor: color.wall }]}>
+                      <View style={{ flex: 1 }}>
+                        <Txt v="strong">{title}</Txt>
+                        <Txt v="small" c={short ? color.blue : color.inkSoft}>{note}</Txt>
+                      </View>
+                      {on && <Glyph name="check" c={color.blue} />}
+                    </Press>
+                  );
+                })}
+              </View>
+              <Txt v="small" c={color.inkSoft} style={{ marginTop: 12 }}>You earn about {pointsFor(sum, rewards?.level ?? 'Blue')} points on this trip.</Txt>
             </View>
           )}
         </View>
       </Screen>
       {n > 0 && !editing && (
         <View style={[s.dock, { paddingBottom: under }]}>
-          <Button disabled={busy || gone.length > 0} label={busy ? 'One moment' : mode === 'aisle' ? 'Pay and get pass' : 'Pay and pack it'} price={sum} onPress={pay} style={{ width: '100%', maxWidth: maxWidth - gutter * 2 }} />
+          <Button disabled={busy || gone.length > 0} label={busy ? 'One moment' : `${byWallet ? 'Pay from wallet' : 'Pay'}${mode === 'aisle' ? ' and get pass' : ' and pack it'}`} price={sum} onPress={pay} style={{ width: '100%', maxWidth: maxWidth - gutter * 2 }} />
         </View>
       )}
     </View>

@@ -3,10 +3,10 @@ import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
 import { Field } from '@bokku/shared/auth';
-import { product } from '@bokku/shared/catalog';
+import { applyPrices, product, products } from '@bokku/shared/catalog';
 import { done } from '@bokku/shared/feel';
 import { Button, Gap, Press, Price, Row, Txt } from '@bokku/shared/kit';
-import { digits, plural } from '@bokku/shared/money';
+import { digits, naira, plural } from '@bokku/shared/money';
 import { Pack } from '@bokku/shared/pack';
 import { account, ask, live } from '@bokku/shared/server';
 import { store, stores } from '@bokku/shared/stores';
@@ -28,6 +28,9 @@ export default function TodayTab() {
   const [state, setState] = useState<'loading' | 'code' | 'no' | 'ok'>('loading');
   const [mail, setMail] = useState('');
   const [role, setRole] = useState<Role>('packer');
+  const [find, setFind] = useState('');
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [price, setPrice] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -59,6 +62,18 @@ export default function TodayTab() {
           <Fact words="Minutes from paid to packed" n={t.packMinutes === null ? 'None yet' : digits(t.packMinutes)} />
           <Fact words="Passes checked at the door" n={digits(t.passes)} />
           <Fact words="Passes stopped" n={digits(t.stopped)} />
+          <Fact words="Orders paid from a Bokku wallet" n={digits(t.walletPaid)} />
+          <Fact words="Put back in wallets for missing items" n={naira(t.givenBack)} />
+
+          {t.packers.length > 0 && (
+            <>
+              <Gap h={28} />
+              <Txt v="title" accessibilityRole="header">Packing today</Txt>
+              {t.packers.map((p) => (
+                <Fact key={p.name} words={`${p.name}, ${p.minutes === null ? 'no time yet' : `${p.minutes} min on average`}`} n={digits(p.orders)} />
+              ))}
+            </>
+          )}
 
           <Gap h={28} />
           <Txt v="title" accessibilityRole="header">{t.finished.length ? 'Finished on the shelf' : 'No gaps on the shelf'}</Txt>
@@ -77,10 +92,45 @@ export default function TodayTab() {
           {t.returns.map((r) => (
             <Row key={r.id} style={{ minHeight: 68, gap: 12 }}>
               <View style={{ flex: 1 }}><Txt v="strong">{r.qty} {product(r.product).name}</Txt><Txt v="small" c={color.inkSoft}>{r.reason[0].toUpperCase() + r.reason.slice(1)}</Txt></View>
-              <Button tone="quiet" label="Give money back" style={{ minHeight: 46, paddingHorizontal: 16 }}
-                onPress={() => (live ? act(() => ask('manager_refund', { p_return: r.id }), 'Return accepted') : (setT({ ...t, returns: [] }), say('Return accepted')))} />
+              <Button tone="quiet" label={`Refund ${naira(r.amount)}`} style={{ minHeight: 46, paddingHorizontal: 16 }}
+                onPress={() => (live ? act(() => ask('manager_refund', { p_return: r.id }), `${naira(r.amount)} is in their wallet`) : (setT({ ...t, returns: [] }), say(`${naira(r.amount)} is in their wallet`)))} />
             </Row>
           ))}
+
+          <View style={{ gap: 12, marginTop: 28 }}>
+            <Txt v="title" accessibilityRole="header">Change a price</Txt>
+            <Txt c={color.inkSoft}>It changes in every store at once, by half or double at most. Shoppers waiting for a lower price hear straight away.</Txt>
+            {chosen ? (
+              <>
+                <Row style={{ gap: 12 }}>
+                  <Pack kind={product(chosen).kind} tone={product(chosen).tone} label={product(chosen).label} size={50} middle />
+                  <View style={{ flex: 1 }}>
+                    <Txt v="strong">{product(chosen).name}, {product(chosen).size}</Txt>
+                    <Txt v="small" c={color.inkSoft}>Now {naira(product(chosen).price)}</Txt>
+                  </View>
+                  <Txt v="strong" accessibilityRole="button" onPress={() => { setChosen(null); setPrice(''); }} style={{ textDecorationLine: 'underline', padding: 8 }}>Change</Txt>
+                </Row>
+                <Field label="New price in naira" value={price} onChangeText={(v) => setPrice(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" />
+                <Button label={price ? `Save ${naira(Number(price))}` : 'Save'} disabled={!price}
+                  onPress={() => {
+                    const id = chosen, n = Number(price);
+                    const keep = () => { applyPrices([{ id, price: n }]); setChosen(null); setPrice(''); };
+                    if (live) void act(async () => { await ask('manager_set_price', { p_product: id, p_price: n }); keep(); }, `${product(id).short} is now ${naira(n)}`);
+                    else if (n < product(id).price / 2 || n > product(id).price * 2) say('A new price can be half or double the old one at most.');
+                    else { keep(); done(); say(`${product(id).short} is now ${naira(n)}`); }
+                  }} />
+              </>
+            ) : (
+              <>
+                <Field label="Find a product" value={find} onChangeText={setFind} />
+                {find.trim().length > 1 && products.filter((p) => `${p.name} ${p.words.join(' ')}`.toLowerCase().includes(find.trim().toLowerCase())).slice(0, 5).map((p) => (
+                  <Press key={p.id} dip={0.99} onPress={() => { setChosen(p.id); setFind(''); }} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    <Txt v="strong" style={{ flex: 1 }}>{p.name}, {p.size}</Txt><Txt v="strong">{naira(p.price)}</Txt>
+                  </Press>
+                ))}
+              </>
+            )}
+          </View>
 
           {live && (
             <View style={{ gap: 14, marginTop: 28 }}>

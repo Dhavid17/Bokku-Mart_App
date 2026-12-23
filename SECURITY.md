@@ -38,6 +38,15 @@ No system is impossible to hack. This page says what protects this one, how each
 * Send refunds. The app records what is owed. It does not move money back yet.
 * Use your own signing key and keep a backup.
 
+## Wallet and points
+
+| What | How | Tested by |
+| --- | --- | --- |
+| Only the server adds money | Every change is one row that is never edited. Phones have no way to write a row; money comes only from a checked payment, a refund or points | `rules.db.test.ts` |
+| No double spending | Each person's money changes one at a time, so two phones paying at the same moment cannot spend the same naira | `rules.db.test.ts` |
+| Exact amounts | A top up counts only if Paystack says the same amount, in naira, once. A second card payment for a paid order goes into the wallet instead of being lost | `rules.db.test.ts`, `api.db.test.ts` |
+| Points cannot be made up | Tasks are counted from paid orders on the server and paid once a week. The game's answers stay on the server until you play, and you play once a day | `rules.db.test.ts`, `live.site.test.ts` |
+
 ## Practice payments
 
 The live server gives a real pass without taking money until a Paystack key is set. Do not use it at a real door before then.

@@ -8,6 +8,7 @@ import { live } from '@bokku/shared/server';
 import { applySwap, count, passCode, total, type Basket, type Swap } from '@bokku/shared/budget';
 import { backNotice, dropNotice, PITCH_WAIT, type Notice, type Wants } from '@/lib/plan';
 import { forecast, isLow, type Forecast, type Order, type RefillRule } from '@/lib/refill';
+import { levelOf, pointsFor, type Move, type Rewards } from '@bokku/shared/rewards';
 
 // The web build renders once on a server, where there is nothing to read from.
 const nowhere = { getItem: async () => null, setItem: async () => {}, removeItem: async () => {} };
@@ -20,6 +21,21 @@ export type Message = Notice & { read: boolean };
 
 // Pitch mode only, so the finished and few left states can be shown.
 const sampleStock: Record<string, Level> = { evap: 'none', malt: 'few', cornflakes: 'few' };
+
+// Pitch mode starts with some practice money and the points the sample trips would have earned.
+function startMoney(now: number): Move[] {
+  return live ? [] : [{ amount: 5000, kind: 'topup', note: 'Practice money to try the wallet', at: now - 2 * 86_400_000 }];
+}
+function startPoints(now: number): Move[] {
+  if (live) return [];
+  const trips = sampleOrders(now).map((o) => ({ amount: pointsFor(o.total, 'Blue'), kind: 'shopping', note: 'Shopping', at: o.at }));
+  return [...trips.reverse(), { amount: 100, kind: 'welcome', note: 'Welcome gift', at: now - 32 * 86_400_000 }];
+}
+const sum = (m: Move[]) => m.reduce((t, x) => t + x.amount, 0);
+export const pitchBalance = () => sum(useApp.getState().wallet);
+export const pitchPoints = () => sum(useApp.getState().pointsLog);
+export const pitchEarned = (log: Move[], now = Date.now()) =>
+  log.filter((m) => m.amount > 0 && m.at > now - 365 * 86_400_000).reduce((t, m) => t + m.amount, 0);
 
 type State = {
   ready: boolean;
@@ -50,6 +66,13 @@ type State = {
   learned: Record<string, string>;
   // The live server is taking no real money yet.
   practice: boolean;
+  // Live: what the server said last. Pitch: built on the phone from the four lists below.
+  rewards: Rewards | null;
+  wallet: Move[];
+  pointsLog: Move[];
+  plays: Record<string, { picks: string[]; score: number }>;
+  claimed: string[];
+  payWith: 'card' | 'wallet';
   toast: Toast | null;
 
   add: (id: string, qty?: number) => void;
@@ -65,7 +88,9 @@ type State = {
   say: (text: string, undo?: () => void) => void;
   hush: (key?: number) => void;
   runAutoAdd: () => void;
-  checkout: (mode: Order['mode']) => string;
+  checkout: (mode: Order['mode'], wallet?: boolean) => string;
+  moveMoney: (amount: number, kind: string, note: string) => void;
+  givePoints: (amount: number, kind: string, note: string) => void;
   greet: (name: string) => void;
   want: (w: Partial<Wants>) => void;
   post: (n: Omit<Notice, 'id' | 'at'>) => void;
@@ -98,6 +123,12 @@ export const useApp = create<State>()(
       inbox: [],
       returns: [],
       practice: false,
+      rewards: null,
+      wallet: startMoney(Date.now()),
+      pointsLog: startPoints(Date.now()),
+      plays: {},
+      claimed: [],
+      payWith: 'card',
       ifMissing: 'swap',
       stock: live ? {} : sampleStock,
       bellFor: {},
@@ -169,7 +200,10 @@ export const useApp = create<State>()(
 
       // Demo checkout. Replace the body with a server call that charges the
       // shopper and returns a signed code. See README, "Going live".
-      checkout: (mode) => {
+      moveMoney: (amount, kind, note) => set((s) => ({ wallet: [{ amount, kind, note, at: Date.now() }, ...s.wallet].slice(0, 80) })),
+      givePoints: (amount, kind, note) => set((s) => ({ pointsLog: [{ amount, kind, note, at: Date.now() }, ...s.pointsLog].slice(0, 120) })),
+
+      checkout: (mode, wallet) => {
         const s = get();
         const order: Order = {
           code: passCode(),
@@ -181,6 +215,8 @@ export const useApp = create<State>()(
           total: total(s.basket),
         };
         set({ orders: [...s.orders, order], basket: {}, toast: null });
+        if (wallet) s.moveMoney(-order.total, 'spend', 'Shopping');
+        s.givePoints(pointsFor(order.total, levelOf(pitchEarned(get().pointsLog))), 'shopping', 'Shopping');
         return order.code;
       },
 
@@ -225,7 +261,8 @@ export const useApp = create<State>()(
     {
       name: 'bokku.v2',
       storage,
-      partialize: ({ basket, orders, rules, autoAdded, settings, budget, storeId, watches, name, greeted, wants, basketAt, planned, inbox, returns, ifMissing, bellFor, drops, prices, learned, stock }) => ({
+      partialize: ({ basket, orders, rules, autoAdded, settings, budget, storeId, watches, name, greeted, wants, basketAt, planned, inbox, returns, ifMissing, bellFor, drops, prices, learned, stock, wallet, pointsLog, plays, claimed, payWith }) => ({
+        wallet, pointsLog, plays, claimed, payWith,
         basket, rules, autoAdded, settings, budget, storeId, watches, name, greeted, wants, basketAt, planned, inbox, returns, ifMissing, bellFor, drops, prices, learned, stock,
         // Pass tokens open a door, so they are never written to ordinary storage.
         orders: orders.map(({ token: _, ...o }) => o),

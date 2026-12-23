@@ -8,6 +8,8 @@ import { openWords, store } from '@bokku/shared/stores';
 import { done, tick } from '@bokku/shared/feel';
 import { listWords, plural } from '@bokku/shared/money';
 import { isLow, shortLeft } from '@/lib/refill';
+import { useRewards } from '@/lib/rewards';
+import { digits, naira } from '@bokku/shared/money';
 import { useApp, useForecast, useUi } from '@/state/store';
 import { Button, Glyph, Press, Row, Txt } from '@bokku/shared/kit';
 import { Pack } from '@bokku/shared/pack';
@@ -27,6 +29,7 @@ export default function Shop() {
   const low = useForecast().filter(isLow);
   const waiting = low.filter((f) => !basket[f.id]);
   const shop = store(storeId);
+  const r = useRewards();
 
   const goTo = (id: string) => {
     const y = spots.current[id];
@@ -96,6 +99,19 @@ export default function Shop() {
             </Press>
           ))}
         </View>
+        <Row style={s.money}>
+          <Press dip={0.98} accessibilityLabel={r ? `Wallet, ${naira(r.balance)}` : 'Wallet'} onPress={() => { tick(); router.push('/wallet'); }} style={s.half}>
+            <Txt v="small" c={color.inkSoft}>Wallet</Txt>
+            <Txt v="head" numberOfLines={1}>{r ? naira(r.balance) : 'Sign in'}</Txt>
+          </Press>
+          <Press dip={0.98} accessibilityLabel={r ? `${r.points} points. ${r.playedToday ? '' : 'Today’s game is ready'}` : 'Rewards'} onPress={() => { tick(); router.push('/rewards'); }} style={s.half}>
+            <Txt v="small" c={color.inkSoft}>{r && !r.playedToday ? 'Game ready' : 'Points'}</Txt>
+            <Row style={{ gap: 8 }}>
+              <Txt v="head" numberOfLines={1}>{r ? digits(r.points) : 'Rewards'}</Txt>
+              {!!r && !r.playedToday && <View style={s.ready} />}
+            </Row>
+          </Press>
+        </Row>
         <Press dip={0.99} accessibilityLabel="Cook for people. Pick a meal and we fill the basket" onPress={() => { tick(); router.push('/cook'); }} style={s.cook}>
           <View style={{ flex: 1, gap: 4, paddingBottom: 20 }}>
             <Txt v="title" c={color.paper}>Cooking for people?</Txt>
@@ -123,4 +139,7 @@ const s = StyleSheet.create({
   link: { width: '50%', minHeight: 46, justifyContent: 'center', paddingRight: 8 },
   cook: { backgroundColor: color.blue, paddingLeft: gutter, paddingRight: 8, paddingTop: 20, flexDirection: 'row', alignItems: 'flex-end', paddingBottom: 0, minHeight: 104 },
   aisle: { paddingTop: 26, paddingBottom: 30 },
+  money: { gap: 10, paddingHorizontal: gutter, paddingBottom: 18 },
+  half: { flex: 1, backgroundColor: color.wall, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12, minHeight: 64, justifyContent: 'center' },
+  ready: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.blue },
 });

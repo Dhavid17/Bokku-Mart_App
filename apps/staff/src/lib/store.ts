@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 import { ask, live } from '@bokku/shared/server';
-import { product } from '@bokku/shared/catalog';
+import { applyPrices, product } from '@bokku/shared/catalog';
 import { readPass } from '@bokku/shared/pass';
 import { alertNow, canPush } from './alerts';
 import { checkPitch, jobFrom, moneyBack } from './rules';
@@ -113,13 +113,19 @@ export const useStaff = create<State>()((set, get) => {
     },
 
     today: async () => {
-      if (live) return ask<Today>('manager_today');
+      if (live) {
+        const t = await ask<Today>('manager_today');
+        applyPrices(Object.entries(t.prices ?? {}).map(([id, price]) => ({ id, price })));
+        return t;
+      }
       const s = get();
       return {
         sales: 486_300 + s.jobs.reduce((t, j) => t + j.lines.reduce((u, l) => u + product(l.id).price * l.qty, 0), 0),
         orders: 41 + s.jobs.length, packMinutes: 9, passes: 58 + s.checks.length,
         stopped: 2 + s.checks.filter((c) => c.result !== 'ok').length, finished: s.finished,
-        returns: [{ id: 'r1', product: 'bread', qty: 1, reason: 'spoilt' }],
+        returns: [{ id: 'r1', product: 'bread', qty: 1, reason: 'spoilt', amount: product('bread').price }],
+        walletPaid: 12, givenBack: 4_350, prices: {},
+        packers: [{ name: 'Tunde', orders: 14, minutes: 8 }, { name: 'Grace', orders: 11, minutes: 10 }, { name: 'You', orders: s.jobs.filter((j) => j.status === 'ready').length, minutes: 9 }],
       };
     },
 

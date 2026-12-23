@@ -48,6 +48,14 @@ Or on GitHub open Releases, choose Draft a new release, type a new tag such as v
 GitHub builds both APK files, installs them on an Android emulator, uses them, and publishes them only if nothing fails.
 Each build is signed with a new random key unless you add your own, so you must remove the old copy before you install a new one. To fix that for good, run `bash scripts/make-key.sh` once on your computer. It needs Java and the GitHub command line tool. Keep a backup of the file it makes. If you lose it you cannot update the app.
 
+## Wallet, points and Cheaper Pick
+
+* **Wallet.** Shoppers add money by card on Paystack (or practice money while no Paystack key is set) and pay for a whole order in one tap. Refunds for returns and money for items the packer could not find go into the wallet at once. A wallet holds up to ₦300,000, and an account with money in it cannot be deleted until it is spent.
+* **Points.** One point for every ₦100 spent. Silver members (2,000 points in a year) get half as much again, Gold members (6,000) double. Every 500 points becomes ₦500 in the wallet.
+* **Weekly tasks.** Five tasks that start again every Monday, such as shopping twice or trying Pack it for me. The server counts the progress and pays each one once a week. Change them in `server/db/4_rewards.sql` and `packages/shared/src/rewards.ts`; a test checks the two match.
+* **Cheaper Pick.** A daily game: five pairs of products, pick the cheaper one. The server chooses the pairs, keeps the answers hidden until you play, scores it and allows one play a day. Up to 30 points.
+* **Managers** can change a price from the Today tab, by half or double at most. Shoppers waiting for that price are told straight away.
+
 ## The live server
 
 The project is called bokku-mart in Neon, in Frankfurt. Accounts are Neon Auth, the data is Neon Postgres, and `server/api` is a Neon Function. Paying is in practice mode: orders and passes are real on the server, and no money moves.
@@ -62,11 +70,13 @@ The project is called bokku-mart in Neon, in Frankfurt. Accounts are Neon Auth, 
 
 **The website.** If you host the shopper app as a website, add its address to `ALLOWED_ORIGINS` on the function.
 
+**iPhone.** Run the iPhone build workflow on GitHub to build both apps for the iPhone simulator and open them there. For a real iPhone you need an Apple developer account; then run `npx eas-cli build --platform ios --profile production` in each app.
+
 **Change the server.** Edit `server/api`, then:
 
     npm run test:db
     npx neon functions deploy api --src server/api/index.ts
 
-**Start again in a new Neon project.** Turn on Better Auth with email codes, run the three numbered files in `server/db` in order, deploy the function, add its address as a trusted domain in Better Auth, turn off localhost, and add a schedule that calls `/clock` every 15 minutes. Then change the address in the two workflows, `vercel.json` and `_headers`.
+**Start again in a new Neon project.** Turn on Better Auth with email codes, run the four numbered files in `server/db` in order, deploy the function, add its address as a trusted domain in Better Auth, turn off localhost, and add a schedule that calls `/clock` every 15 minutes. Then change the address in the two workflows, `vercel.json` and `_headers`.
 
 Read `SECURITY.md` before you launch.

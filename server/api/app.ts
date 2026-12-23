@@ -25,6 +25,9 @@ const calls: Record<string, string> = {
   staff_queue: '', staff_start: 'p_order uuid', staff_line: 'p_order uuid, p_product text, p_state text, p_swap text',
   staff_ready: 'p_order uuid, p_bags int', staff_check: 'p_pass text', staff_stock: 'p_product text, p_level text',
   manager_today: '', manager_set_staff: 'p_email text, p_role text, p_active boolean', manager_refund: 'p_return uuid',
+  manager_set_price: 'p_product text, p_price int',
+  my_rewards: '', pay_with_wallet: 'p_order uuid', claim_task: 'p_task text', redeem_points: 'p_blocks int',
+  game_today: '', game_play: 'p_picks jsonb',
 };
 const sql = new Map(Object.entries({ ...calls, shelves: 'p_store text' }).map(([name, list]) => {
   const args = list ? list.split(', ').map((a) => a.split(' ')) : [];
@@ -128,14 +131,16 @@ export function make(env: Env) {
     return { ok: true };
   };
 
-  const pay = async ({ body, token }: Ctx) => {
-    if (!isUuid(body.order)) throw new Stop(400, 'That order cannot be read.');
-    const { me, rows } = await as('user', token, { query: 'select public.order_to_pay($1::uuid) as r', params: [body.order] });
-    const total = rows[0][0].r as number;
+  const toppedUp = (event: string, topup: string, kobo: unknown, currency: unknown) =>
+    one('server', null, 'select public.topup_confirmed($1, $2::uuid, $3::bigint, $4) as r', event, topup, text(kobo), text(currency));
+
+  /** Starts a card payment on Paystack's own page, or in practice mode marks it paid at once with no money. */
+  const card = async (what: 'order' | 'topup', id: string, naira: number, email: string) => {
     if (!env.paystack) {
       if (!env.practice) throw new Stop(503, 'Paying is not switched on yet.');
       // Practice: no card and no money. It can only run while no Paystack key is set.
-      if ((await confirmed(`practice.${body.order}`, body.order, total * 100, 'NGN')) !== 'paid') throw new Stop(409, 'This order is already paid.');
+      const done = what === 'order' ? await confirmed(`practice.${id}`, id, naira * 100, 'NGN') : await toppedUp(`practice.${id}`, id, naira * 100, 'NGN');
+      if (done !== 'paid') throw new Stop(409, 'This is already paid.');
       pushSoon();
       return { paid: true };
     }
@@ -143,7 +148,7 @@ export function make(env: Env) {
       method: 'POST',
       headers: { authorization: `Bearer ${env.paystack}`, 'content-type': 'application/json' },
       // A fresh reference each time lets someone try again after a failed card.
-      body: JSON.stringify({ email: me!.email, amount: total * 100, currency: 'NGN', reference: `${body.order}.${Date.now()}`, metadata: { order: body.order } }),
+      body: JSON.stringify({ email, amount: naira * 100, currency: 'NGN', reference: `${id}.${Date.now()}`, metadata: { [what]: id } }),
       signal: AbortSignal.timeout(15_000),
     });
     const url = ((await r.json().catch(() => null)) as any)?.data?.authorization_url;
@@ -151,13 +156,28 @@ export function make(env: Env) {
     return { url };
   };
 
+  const pay = async ({ body, token }: Ctx) => {
+    if (!isUuid(body.order)) throw new Stop(400, 'That order cannot be read.');
+    const { me, rows } = await as('user', token, { query: 'select public.order_to_pay($1::uuid) as r', params: [body.order] });
+    return card('order', body.order, rows[0][0].r as number, me!.email);
+  };
+
+  const topup = async ({ body, token }: Ctx) => {
+    if (!Number.isInteger(body.amount)) throw new Stop(400, 'Choose an amount.');
+    const { me, rows } = await as('user', token, { query: 'select public.topup_start($1::int) as r', params: [String(body.amount)] });
+    const id = rows[0][0].r as string;
+    return { id, ...(await card('topup', id, body.amount, me!.email)) };
+  };
+
   // Nothing Paystack sends is believed until the signature on the exact bytes is checked.
   const paystack = async ({ raw, req }: Ctx) => {
     if (!(await signedByPaystack(raw, req.headers.get('x-paystack-signature'), env.paystack ?? ''))) throw new Stop(401, 'No');
     const event = JSON.parse(raw);
-    const order = event?.data?.metadata?.order;
-    if (event?.event !== 'charge.success' || event.data?.status !== 'success' || !isUuid(order)) return {};
-    if ((await confirmed(`paystack.${event.data.id}`, order, event.data.amount, event.data.currency)) === 'refused') console.warn('refused a payment for order', order);
+    const { order, topup } = event?.data?.metadata ?? {};
+    if (event?.event !== 'charge.success' || event.data?.status !== 'success') return {};
+    const said = isUuid(order) ? await confirmed(`paystack.${event.data.id}`, order, event.data.amount, event.data.currency)
+      : isUuid(topup) ? await toppedUp(`paystack.${event.data.id}`, topup, event.data.amount, event.data.currency) : 'ignored';
+    if (said === 'refused') console.warn('refused a payment for', order ?? topup);
     pushSoon();
     return {};
   };
@@ -186,11 +206,12 @@ export function make(env: Env) {
       if (a === 'ask' && Object.hasOwn(calls, b)) {
         const f = sql.get(b)!;
         const r = await one('user', c.token, f.query, ...f.names.map((n) => text(c.body[n])));
-        if (/^(staff_(start|ready|check|stock)|manager_refund)$/.test(b)) pushSoon();
+        if (/^(staff_(start|ready|check|stock)|manager_(refund|set_price)|pay_with_wallet)$/.test(b)) pushSoon();
         return r === '' ? null : r ?? null;
       }
       if (a === 'second' && (b === 'begin' || b === 'check')) return second(b, c);
       if (a === 'pay' && b === undefined) return pay(c);
+      if (a === 'wallet' && b === 'topup') return topup(c);
       if (a === 'paystack' && b === undefined) return paystack(c);
       // Neon removes this header from outside calls, so only its own clock can send it.
       if (a === 'clock' && b === undefined && c.req.headers.get('x-neon-trigger-invocation-id')) {

@@ -1,0 +1,16 @@
+{
+  "cli": { "version": ">= 16.0.0", "appVersionSource": "local" },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "ios": { "simulator": true },
+      "env": { "EXPO_PUBLIC_API_URL": "https://br-restless-band-bh7yif9w-api.compute.c-10.eu-central-1.aws.neon.tech" }
+    },
+    "production": {
+      "android": { "buildType": "app-bundle" },
+      "env": { "EXPO_PUBLIC_API_URL": "https://br-restless-band-bh7yif9w-api.compute.c-10.eu-central-1.aws.neon.tech" }
+    }
+  },
+  "submit": { "production": {} }
+}

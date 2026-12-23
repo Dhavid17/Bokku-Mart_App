@@ -69,6 +69,24 @@ test('a stranger sees only the shelves', async () => {
 test('a welcome message is waiting', async () => {
   assert.deepEqual((await post('/ask/my_messages', { p_read: true }, ada)).body.map((m: any) => m.title), ['Welcome to Bokku Mart']);
 });
+test('wallet, points, a task and the game', async () => {
+  const r0 = (await post('/ask/my_rewards', {}, bola)).body;
+  assert.deepEqual([r0.balance, r0.points, r0.level], [0, 100, 'Blue']);
+  assert.equal((await post('/wallet/topup', { amount: 499 }, bola)).status, 400);
+  assert.equal((await post('/wallet/topup', { amount: 3000 }, bola)).body.paid, true);
+  const o = (await place(bola, 'aisle')).body;
+  assert.equal((await post('/ask/pay_with_wallet', { p_order: o.id }, ada)).status, 404, 'not with someone else’s wallet');
+  assert.equal((await post('/ask/pay_with_wallet', { p_order: o.id }, bola)).status, 200);
+  const r1 = (await post('/ask/my_rewards', {}, bola)).body;
+  assert.deepEqual([r1.balance, r1.points], [0, 130], 'the wallet paid exactly the order');
+  assert.equal((await post('/ask/pay_with_wallet', { p_order: (await place(bola, 'aisle')).body.id }, bola)).status, 409, 'never below zero');
+  assert.equal((await post('/ask/claim_task', { p_task: 'twice' }, bola)).status, 409);
+  const g = (await post('/ask/game_today', {}, bola)).body;
+  assert.equal(g.answers, null);
+  const played = (await post('/ask/game_play', { p_picks: g.rounds.map((x: string[]) => x[0]) }, bola)).body;
+  assert.equal(played.answers.length, 5);
+  assert.equal((await post('/ask/my_rewards', {}, bola)).body.points, 130 + played.points);
+});
 test('order, pay and get a pass; nobody else sees it', async () => {
   order = (await place(ada, 'aisle')).body;
   assert.equal(order.total, 3000, 'the server sets the price');

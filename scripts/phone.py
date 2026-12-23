@@ -86,4 +86,14 @@ for _ in range(36):
     time.sleep(5)
 else: logs(); raise SystemExit('the price alert never came')
 view('bokkumart://product/rice5'); time.sleep(4); see('8,450'); shot('newprice'); alive(SHOP)
+print('Wallet, rewards and the game')
+view('bokkumart://wallet'); see('In your wallet'); tap('Add ₦5,000'); see('is in your wallet'); shot('wallet')
+view('bokkumart://rewards'); see('points to spend'); shot('rewards')
+view('bokkumart://game'); see('Which costs less')
+for i in range(5):
+    see(f'Pair {i + 1} of 5')
+    nodes_ = [n for n in nodes() if (n.get('content-desc') or '').count(',') >= 1 and n.get('clickable') == 'true' and re.search(r', \d', n.get('content-desc') or '')]
+    a = list(map(int, re.findall(r'\d+', nodes_[0].get('bounds'))))
+    adb('shell', 'input', 'tap', str((a[0] + a[2]) // 2), str((a[1] + a[3]) // 2)); time.sleep(1.5)
+see('of 5', wait=20); see('Back to rewards'); shot('game'); alive(SHOP)
 print('Both apps ran with no crash.')

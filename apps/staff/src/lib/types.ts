@@ -8,6 +8,7 @@ export type Verdict = 'ok' | 'used' | 'expired' | 'other store' | 'not ready' | 
 export type Check = { storeId?: string; result: Verdict; mode?: 'aisle' | 'collect'; total?: number; bags?: number | null; usedAt?: number | null; lines?: { id: string; qty: number }[] };
 export type Today = {
   sales: number; orders: number; packMinutes: number | null; passes: number; stopped: number; finished: string[];
-  returns: { id: string; product: string; qty: number; reason: string }[];
+  returns: { id: string; product: string; qty: number; reason: string; amount: number }[];
+  walletPaid: number; givenBack: number; prices: Record<string, number>; packers: { name: string; orders: number; minutes: number | null }[];
 };
 export type Role = 'packer' | 'door' | 'manager';

@@ -88,4 +88,4 @@ export async function checkWatches(watches: Record<string, number>, found: (id: 
 
 // Only screens of this app can be opened from a message, never an outside link.
 export const safeUrl = (u: unknown): string | null =>
-  typeof u === 'string' && /^\/(basket|refill|messages|product\/[a-z0-9]{2,30}|pass\/[A-Za-z0-9-]{6,36})?$/.test(u) ? u : null;
+  typeof u === 'string' && /^\/(basket|refill|messages|wallet|rewards|game|product\/[a-z0-9]{2,30}|pass\/[A-Za-z0-9-]{6,36})?$/.test(u) ? u : null;

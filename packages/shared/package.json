@@ -17,7 +17,8 @@
     "./pack": "./src/pack.tsx",
     "./qr": "./src/qr.tsx",
     "./meter": "./src/meter.tsx",
-    "./auth": "./src/auth.tsx"
+    "./auth": "./src/auth.tsx",
+    "./rewards": "./src/rewards.ts"
   },
   "type": "module"
 }

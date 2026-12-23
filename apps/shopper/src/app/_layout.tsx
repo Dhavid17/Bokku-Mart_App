@@ -12,6 +12,7 @@ import { account, live } from '@bokku/shared/server';
 import { book, checkWatches, register, safeUrl, tell } from '@/lib/notices';
 import { go } from '@/lib/go';
 import { plan } from '@/lib/plan';
+import { loadRewards } from '@/lib/rewards';
 import { loadNews, loadOrders, loadShelves, saveBasketSoon } from '@/lib/sync';
 import { forecast } from '@/lib/refill';
 import { useApp } from '@/state/store';
@@ -34,6 +35,7 @@ function useAutomations(ready: boolean) {
       if (live) void checkWatches(s.watches, (id, n) => { s.watch(id, null); s.post(n); });
       void loadShelves();
       void loadOrders();
+      void loadRewards();
     };
     run();
     const sub = AppState.addEventListener('change', (v) => { if (v === 'active') run(); });
@@ -69,7 +71,7 @@ function useAutomations(ready: boolean) {
     let who = '';
     const look = () => {
       const now = account.now()?.user.id ?? '';
-      if (now && now !== who) { void loadOrders(); void loadNews(); void register(); }
+      if (now && now !== who) { void loadOrders(); void loadNews(); void loadRewards(); void register(); }
       who = now;
     };
     look();
@@ -113,6 +115,7 @@ export default function Root() {
         <Stack.Screen name="welcome" options={{ animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="product/[id]" />
         <Stack.Screen name="pass/[code]" options={{ animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="game" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
       </Stack>
       <Toast />
     </GestureHandlerRootView>

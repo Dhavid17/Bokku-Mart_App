@@ -108,6 +108,8 @@ export function Panel() {
           <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: bottom + 32 }}>
             {([
               ['/messages', unread ? `Messages, ${unread} new` : 'Messages'],
+              ['/wallet', 'Wallet'],
+              ['/rewards', 'Rewards and Cheaper Pick'],
               ['/cook', 'Cook for people'],
               ...(live ? [['/account', 'Account'] as const] : []),
             ] as const).map(([to, label]) => (
