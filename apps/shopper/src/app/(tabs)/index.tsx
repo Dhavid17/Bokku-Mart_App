@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedRef } from 'react-native-reanimated';
 
 import { aisles, product, products } from '@bokku/shared/catalog';
@@ -11,11 +11,11 @@ import { isLow, shortLeft } from '@/lib/refill';
 import { useRewards } from '@/lib/rewards';
 import { digits, naira } from '@bokku/shared/money';
 import { useApp, useForecast, useUi } from '@/state/store';
-import { Button, Glyph, Press, Row, Txt } from '@bokku/shared/kit';
+import { Button, Glyph, Press, Price, Rise, Row, Txt } from '@bokku/shared/kit';
 import { Pack } from '@bokku/shared/pack';
 import { Screen } from '@/ui/screen';
 import { Shelf } from '@/ui/shelf';
-import { color, gutter } from '@bokku/shared/theme';
+import { color, gutter, radius, soft } from '@bokku/shared/theme';
 
 export default function Shop() {
   const list = useAnimatedRef<Animated.ScrollView>();
@@ -30,6 +30,10 @@ export default function Shop() {
   const waiting = low.filter((f) => !basket[f.id]);
   const shop = store(storeId);
   const r = useRewards();
+  const name = useApp((x) => x.name);
+  const unread = useApp((x) => x.inbox.filter((m) => !m.read).length);
+  const hour = new Date().getHours();
+  const hello = `${hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'}${name.trim() ? `, ${name.trim().split(/\s+/)[0]}` : ''}`;
 
   const goTo = (id: string) => {
     const y = spots.current[id];
@@ -58,14 +62,26 @@ export default function Shop() {
       onBody={(y) => { body.current = y; }}
       top={
         <View>
-          <Press accessibilityLabel={`${shop.name}, ${openWords(new Date())}. Change store`} dip={0.98} onPress={() => { tick(); open({ panel: true }); }} style={s.store}>
-            <Glyph name="menu" size={26} />
-            <View style={{ flex: 1 }}>
-              <Txt v="strong" numberOfLines={1}>{shop.name}</Txt>
-              <Txt v="small" numberOfLines={1}>{openWords(new Date())}</Txt>
-            </View>
-          </Press>
-          <Txt v="display" accessibilityRole="header" style={s.headline}>{headline}</Txt>
+          <Row style={s.store}>
+            <Press accessibilityLabel={`${shop.name}, ${openWords(new Date())}. Change store`} dip={0.97} onPress={() => { tick(); open({ panel: true }); }} style={s.where}>
+              <View style={s.open} />
+              <View style={{ flexShrink: 1 }}>
+                <Txt v="strong" numberOfLines={1}>{shop.name}</Txt>
+                <Txt v="small" c={color.inkSoft} numberOfLines={1}>{openWords(new Date())}</Txt>
+              </View>
+              <Glyph name="down" size={18} c={color.inkSoft} />
+            </Press>
+            <View style={{ flex: 1 }} />
+            <Press accessibilityLabel={unread ? `Messages, ${unread} new` : 'Messages'} dip={0.9} onPress={() => { tick(); router.push('/messages'); }} style={[s.menu, soft]}>
+              <Glyph name="bell" size={20} />
+              {unread > 0 && <View style={s.unread} />}
+            </Press>
+            <Press accessibilityLabel="Menu, account and stores" dip={0.9} onPress={() => { tick(); open({ panel: true }); }} style={[s.menu, { backgroundColor: color.ink }]}>
+              <Txt v="strong" c={color.paper}>{(name.trim()[0] ?? 'B').toUpperCase()}</Txt>
+            </Press>
+          </Row>
+          <Rise><Txt v="small" c={color.inkSoft} style={{ paddingHorizontal: gutter, marginTop: 20 }}>{hello}</Txt></Rise>
+          <Rise><Txt v="display" accessibilityRole="header" style={s.headline}>{headline}</Txt></Rise>
           {low.length > 0 ? (
             <>
               <Shelf
@@ -74,8 +90,8 @@ export default function Shop() {
                 notes={Object.fromEntries(low.map((f) => [f.id, shortLeft(f.daysLeft)]))}
               />
               <Button
-                tone="ink"
-                style={{ marginHorizontal: gutter, marginTop: 22 }}
+                tone="blue"
+                style={{ marginHorizontal: gutter, marginTop: 20 }}
                 label={waiting.length ? `Refill ${waiting.length === 1 ? product(waiting[0].id).short : `all ${waiting.length}`}` : 'All in your basket'}
                 disabled={!waiting.length}
                 price={waiting.length ? waiting.reduce((t, f) => t + product(f.id).price * f.usualQty, 0) : undefined}
@@ -86,42 +102,49 @@ export default function Shop() {
               />
             </>
           ) : (
-            <Txt style={{ paddingHorizontal: gutter }}>Shop as usual. We learn how long things last in your house and remind you before they finish.</Txt>
+            <Txt c={color.inkSoft} style={{ paddingHorizontal: gutter }}>Shop as usual. We learn how long things last in your house and remind you before they finish.</Txt>
           )}
         </View>
       }
     >
       <View>
-        <View style={s.index}>
-          {aisles.map((a) => (
-            <Press key={a.id} dip={0.98} accessibilityLabel={`Go to ${a.name}`} onPress={() => { tick(); goTo(a.id); }} style={s.link}>
-              <Txt v="head" numberOfLines={1}>{a.name}</Txt>
+        <Rise i={1}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.index}>
+            {aisles.map((a) => (
+              <Press key={a.id} dip={0.95} accessibilityLabel={`Go to ${a.name}`} onPress={() => { tick(); goTo(a.id); }} style={s.link}>
+                <Txt v="strong" numberOfLines={1}>{a.name}</Txt>
+              </Press>
+            ))}
+          </ScrollView>
+        </Rise>
+        <Rise i={2}>
+          <Row style={s.money}>
+            <Press dip={0.97} accessibilityLabel={r ? `Wallet, ${naira(r.balance)}` : 'Wallet'} onPress={() => { tick(); router.push('/wallet'); }} style={[s.half, soft]}>
+              <Txt v="small" c={color.inkSoft}>Wallet</Txt>
+              {r ? <Price n={r.balance} size={20} roll /> : <Txt v="head">Sign in</Txt>}
             </Press>
-          ))}
-        </View>
-        <Row style={s.money}>
-          <Press dip={0.98} accessibilityLabel={r ? `Wallet, ${naira(r.balance)}` : 'Wallet'} onPress={() => { tick(); router.push('/wallet'); }} style={s.half}>
-            <Txt v="small" c={color.inkSoft}>Wallet</Txt>
-            <Txt v="head" numberOfLines={1}>{r ? naira(r.balance) : 'Sign in'}</Txt>
+            <Press dip={0.97} accessibilityLabel={r ? `${r.points} points. ${r.playedToday ? '' : 'Today’s game is ready'}` : 'Rewards'} onPress={() => { tick(); router.push('/rewards'); }} style={[s.half, soft]}>
+              <Row style={{ gap: 6 }}>
+                {!!r && !r.playedToday && <View style={s.ready} />}
+                <Txt v="small" c={color.inkSoft}>{r && !r.playedToday ? 'Game ready' : 'Points'}</Txt>
+              </Row>
+              <Txt v="title" numberOfLines={1}>{r ? digits(r.points) : 'Rewards'}</Txt>
+            </Press>
+          </Row>
+        </Rise>
+        <Rise i={3}>
+          <Press dip={0.98} accessibilityLabel="Cook for people. Pick a meal and we fill the basket" onPress={() => { tick(); router.push('/cook'); }} style={s.cook}>
+            <View style={{ flex: 1, gap: 4, paddingBottom: 20 }}>
+              <Txt v="small" c={color.yellow}>Meal planner</Txt>
+              <Txt v="title" c={color.paper}>Cooking for people?</Txt>
+              <Txt v="small" c="#B8BEDA">Pick a meal. We count the packs.</Txt>
+            </View>
+            {['rice5', 'oil1'].map((id) => { const p = product(id); return <Pack key={id} kind={p.kind} tone={p.tone} label={p.label} size={58} />; })}
           </Press>
-          <Press dip={0.98} accessibilityLabel={r ? `${r.points} points. ${r.playedToday ? '' : 'Today’s game is ready'}` : 'Rewards'} onPress={() => { tick(); router.push('/rewards'); }} style={s.half}>
-            <Txt v="small" c={color.inkSoft}>{r && !r.playedToday ? 'Game ready' : 'Points'}</Txt>
-            <Row style={{ gap: 8 }}>
-              <Txt v="head" numberOfLines={1}>{r ? digits(r.points) : 'Rewards'}</Txt>
-              {!!r && !r.playedToday && <View style={s.ready} />}
-            </Row>
-          </Press>
-        </Row>
-        <Press dip={0.99} accessibilityLabel="Cook for people. Pick a meal and we fill the basket" onPress={() => { tick(); router.push('/cook'); }} style={s.cook}>
-          <View style={{ flex: 1, gap: 4, paddingBottom: 20 }}>
-            <Txt v="title" c={color.paper}>Cooking for people?</Txt>
-            <Txt c={color.paper}>Pick a meal. We count the packs.</Txt>
-          </View>
-          {['rice5', 'oil1'].map((id) => { const p = product(id); return <Pack key={id} kind={p.kind} tone={p.tone} label={p.label} size={62} />; })}
-        </Press>
+        </Rise>
         {aisles.map((a) => (
           <View key={a.id} onLayout={(e) => { spots.current[a.id] = e.nativeEvent.layout.y; }} style={s.aisle}>
-            <Row style={{ paddingHorizontal: gutter, marginBottom: 4 }}>
+            <Row style={{ paddingHorizontal: gutter, marginBottom: 12 }}>
               <Txt v="title" accessibilityRole="header">{a.name}</Txt>
             </Row>
             <Shelf ids={products.filter((p) => p.aisle === a.id).map((p) => p.id)} />
@@ -133,13 +156,17 @@ export default function Shop() {
 }
 
 const s = StyleSheet.create({
-  store: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: gutter, minHeight: 48 },
-  headline: { paddingHorizontal: gutter, marginTop: 18, marginBottom: 14 },
-  index: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: gutter, paddingVertical: 18 },
-  link: { width: '50%', minHeight: 46, justifyContent: 'center', paddingRight: 8 },
-  cook: { backgroundColor: color.blue, paddingLeft: gutter, paddingRight: 8, paddingTop: 20, flexDirection: 'row', alignItems: 'flex-end', paddingBottom: 0, minHeight: 104 },
-  aisle: { paddingTop: 26, paddingBottom: 30 },
-  money: { gap: 10, paddingHorizontal: gutter, paddingBottom: 18 },
-  half: { flex: 1, backgroundColor: color.wall, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12, minHeight: 64, justifyContent: 'center' },
-  ready: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.blue },
+  store: { gap: 8, paddingHorizontal: gutter, minHeight: 48 },
+  where: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, paddingVertical: 4 },
+  menu: { width: 44, height: 44, borderRadius: 22, backgroundColor: color.paper, alignItems: 'center', justifyContent: 'center' },
+  unread: { position: 'absolute', right: 11, top: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: color.red, borderWidth: 2, borderColor: color.paper },
+  open: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#2FBF71' },
+  headline: { paddingHorizontal: gutter, marginTop: 4, marginBottom: 18 },
+  index: { flexDirection: 'row', gap: 8, paddingHorizontal: gutter, paddingTop: 22, paddingBottom: 20 },
+  link: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line },
+  cook: { backgroundColor: color.ink, marginHorizontal: gutter, borderRadius: radius.card, paddingLeft: 20, paddingRight: 10, paddingTop: 20, flexDirection: 'row', alignItems: 'flex-end', minHeight: 116, overflow: 'hidden' },
+  aisle: { paddingTop: 30, paddingBottom: 4 },
+  money: { gap: 10, paddingHorizontal: gutter, paddingBottom: 14 },
+  half: { flex: 1, backgroundColor: color.paper, borderRadius: radius.chip + 2, paddingHorizontal: 16, paddingVertical: 14, minHeight: 72, justifyContent: 'center', gap: 4 },
+  ready: { width: 7, height: 7, borderRadius: 4, backgroundColor: color.yellow },
 });

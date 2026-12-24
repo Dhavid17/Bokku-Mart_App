@@ -135,8 +135,8 @@ const s = StyleSheet.create({
   page: { flex: 1, width: '100%', maxWidth, alignSelf: 'center' },
   results: { flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: gutter, paddingVertical: 16 },
   found: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, minHeight: 68 },
-  example: { backgroundColor: color.yellow, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 4 },
+  example: { backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, paddingHorizontal: 18, paddingVertical: 16, borderRadius: 20 },
   count: { position: 'absolute', right: -5, top: -5, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: color.yellow, alignItems: 'center', justifyContent: 'center' },
   dock: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, paddingHorizontal: gutter, paddingTop: 4 },
-  input: { flex: 1, minHeight: 54, maxHeight: 130, borderRadius: 27, backgroundColor: color.wall, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 14, fontFamily: font.semi, fontSize: 17, color: color.ink },
+  input: { flex: 1, minHeight: 54, maxHeight: 130, borderRadius: 27, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 14, fontFamily: font.semi, fontSize: 17, color: color.ink },
 });

@@ -65,7 +65,7 @@ for a in ('shopper', 'staff'): print(a, adb('install', f'{apks}/bokku-{a}-emulat
 
 print('Live shopper')
 adb('shell', 'monkey', '-p', SHOP, '-c', 'android.intent.category.LAUNCHER', '1')
-see('What should we call you', wait=90); tap('Start without messages'); time.sleep(3); shot('live-home')
+see('We tell you before the milk finishes', wait=90); tap('Skip', exact=True); tap('Continue', exact=True); see('What should we call you'); tap('Not now', exact=True); time.sleep(3); shot('live-home')
 tap('Family loaf'); tap('Add to basket'); tap('See basket'); see('1 item from')
 see('This is a demo') if find('This is a demo') else None
 tap('Pay and get pass'); see('You need one to pay'); shot('live-signin')

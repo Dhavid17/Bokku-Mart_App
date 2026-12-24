@@ -139,7 +139,7 @@ export default function TodayTab() {
               <Field label="Their account email" value={mail} onChangeText={setMail} autoCapitalize="none" keyboardType="email-address" maxLength={254} />
               <Row style={{ gap: 8 }}>
                 {(['packer', 'door', 'manager'] as const).map((r) => (
-                  <Press key={r} accessibilityRole="radio" aria-checked={role === r} onPress={() => setRole(r)} style={{ flex: 1, minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: role === r ? color.ink : color.wall }}>
+                  <Press key={r} accessibilityRole="radio" aria-checked={role === r} onPress={() => setRole(r)} style={{ flex: 1, minHeight: 46, borderRadius: 999, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: role === r ? color.blue : color.line, backgroundColor: role === r ? color.blue : color.paper }}>
                     <Txt v="strong" c={role === r ? color.paper : color.ink}>{r[0].toUpperCase() + r.slice(1)}</Txt>
                   </Press>
                 ))}
@@ -156,7 +156,7 @@ export default function TodayTab() {
           <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
             {stores.map((x) => (
               <Press key={x.id} accessibilityRole="radio" aria-checked={x.id === storeId} accessibilityState={{ checked: x.id === storeId }} onPress={() => { useStaff.setState({ storeId: x.id }); done(); }}
-                style={{ minHeight: 46, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 12, backgroundColor: x.id === storeId ? color.ink : color.wall }}>
+                style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: x.id === storeId ? color.blue : color.line, backgroundColor: x.id === storeId ? color.blue : color.paper }}>
                 <Txt v="strong" c={x.id === storeId ? color.paper : color.ink}>{x.name}</Txt>
               </Press>
             ))}

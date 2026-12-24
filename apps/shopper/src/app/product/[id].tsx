@@ -10,10 +10,12 @@ import { go } from '@/lib/go';
 import { allow } from '@/lib/notices';
 import { leftWords } from '@/lib/refill';
 import { useApp, useForecast } from '@/state/store';
-import { Button, Gap, Glyph, IconButton, Press, Price, Row, Stepper, Txt } from '@bokku/shared/kit';
+import { Button, Gap, Glyph, IconButton, Press, Price, Rise, Row, Stepper, Txt } from '@bokku/shared/kit';
+import { Aura } from '@bokku/shared/aura';
+import { Float } from '@bokku/shared/float';
 import { Pack } from '@bokku/shared/pack';
 import { maxWidth, usePage } from '@/ui/shelf';
-import { color, gutter } from '@bokku/shared/theme';
+import { color, gutter, radius, soft } from '@bokku/shared/theme';
 
 const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -49,27 +51,28 @@ export default function ProductPage() {
   const targets = [0.95, 0.9, 0.85].map((x) => Math.floor((p.price * x) / 10) * 10);
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.paper }}>
+    <View style={{ flex: 1, backgroundColor: color.wall }}>
       <ScrollView contentContainerStyle={{ paddingBottom: Math.max(bottom, 12) + 92 }} showsVerticalScrollIndicator={false}>
-        <View style={{ backgroundColor: color.wall, paddingTop: top + 8 }}>
+        <View style={{ paddingTop: top + 8, paddingBottom: 8 }}>
+          <Aura name="product" />
           <View style={[s.page, { paddingHorizontal: gutter }]}>
-            <IconButton name="back" label="Back" bg={color.paper} onPress={back} />
+            <IconButton name="back" label="Back" bg={color.paper} style={soft} onPress={back} />
           </View>
-          <View style={{ alignItems: 'center', marginTop: -20 }}>
-            <Pack kind={p.kind} tone={p.tone} label={p.label} size={Math.min(page * 0.62, 280)} />
+          <View style={{ alignItems: 'center', marginTop: -10 }}>
+            <Float lift={10}><Pack kind={p.kind} tone={p.tone} label={p.label} size={Math.min(page * 0.56, 260)} /></Float>
+            <View style={s.shadow} />
           </View>
-          <View style={s.beam} />
         </View>
         <View style={s.page}>
-          <View style={s.ticket}>
-            <Price n={p.price} size={84} />
-            <Txt v="title">{p.name}</Txt>
-            <Txt v="strong" style={{ marginTop: 2 }}>
+          <Rise style={[s.ticket, soft]}>
+            <Txt v="small" c={color.inkSoft}>{p.name}</Txt>
+            <Price n={p.price} size={48} roll />
+            <Txt v="small" c={color.inkSoft} style={{ marginTop: 2 }}>
               {p.amount === 1 ? p.size : `${p.size}, ${naira(per)} per ${p.unit}`}
             </Txt>
-          </View>
+          </Rise>
 
-          <View style={{ paddingHorizontal: gutter, gap: 30, paddingTop: 26 }}>
+          <View style={{ paddingHorizontal: gutter, gap: 28, paddingTop: 26 }}>
             {level !== 'plenty' && (
               <View>
                 <Txt v="title" accessibilityRole="header">{level === 'none' ? 'Finished at your store today' : 'Only a few left today'}</Txt>
@@ -110,10 +113,10 @@ export default function ProductPage() {
                         const ok = await allow();
                         say(ok ? `Watching for ${naira(t)} or less` : `Watching for ${naira(t)}. Turn on notifications to hear about it.`);
                       }}
-                      style={[s.target, { backgroundColor: on ? color.ink : color.wall }]}
+                      style={[s.target, on ? { backgroundColor: color.blue, borderColor: color.blue } : null]}
                     >
-                      {on && <Glyph name="check" size={18} c={color.yellow} w={3} />}
-                      <Price n={t} size={24} c={on ? color.paper : color.ink} />
+                      {on && <Glyph name="check" size={16} c={color.paper} w={3} />}
+                      <Price n={t} size={18} c={on ? color.paper : color.ink} />
                     </Press>
                   );
                 })}
@@ -134,7 +137,7 @@ export default function ProductPage() {
         <View style={[s.page, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
           {qty > 0 && <Stepper qty={qty} name={p.short} onChange={(q) => setQty(p.id, q)} />}
           {qty > 0
-            ? <Button tone="ink" style={{ flex: 1 }} label="See basket" onPress={() => go('/basket')} />
+            ? <Button tone="blue" style={{ flex: 1 }} label="See basket" onPress={() => go('/basket')} />
             : level === 'none' ? <Button style={{ flex: 1 }} tone={bellFor[p.id] ? 'quiet' : 'blue'} label={bellFor[p.id] ? 'We will tell you' : 'Tell me when it is back'} onPress={ring} />
             : <Button style={{ flex: 1 }} label="Add to basket" price={p.price} onPress={() => { done(); add(p.id); }} />}
         </View>
@@ -145,10 +148,10 @@ export default function ProductPage() {
 
 const s = StyleSheet.create({
   page: { width: '100%', maxWidth, alignSelf: 'center' },
-  beam: { height: 14, backgroundColor: color.blue, borderBottomWidth: 5, borderBottomColor: color.blueDeep },
-  ticket: { backgroundColor: color.yellow, marginHorizontal: gutter, marginTop: -5, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 16, borderBottomLeftRadius: 4, borderBottomRightRadius: 4 },
-  better: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  target: { flex: 1, minHeight: 52, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+  shadow: { width: 150, height: 14, borderRadius: 999, backgroundColor: 'rgba(27, 42, 128, 0.08)', marginTop: 4 },
+  ticket: { backgroundColor: color.paper, marginHorizontal: gutter, marginTop: 6, padding: 20, borderRadius: radius.card, gap: 2 },
+  better: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: color.paper, borderRadius: radius.chip + 2, padding: 12 },
+  target: { flex: 1, minHeight: 50, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line },
   hang: { position: 'absolute', left: -12 },
-  dock: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: gutter, paddingTop: 10, backgroundColor: color.paper },
+  dock: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: gutter, paddingTop: 10, backgroundColor: 'rgba(244, 246, 251, 0.95)' },
 });

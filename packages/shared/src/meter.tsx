@@ -12,8 +12,8 @@ export function Meter({ spent, budget, dark }: { spent: number; budget: number; 
   const bar = useAnimatedStyle(() => ({ width: withTiming(`${part * 100}%`, { duration: 260 }) }), [part]);
   return (
     <View>
-      <View style={[m.track, { backgroundColor: dark ? '#34438C' : '#CFC200' }]}>
-        <Animated.View style={[m.fill, { backgroundColor: left < 0 ? color.red : dark ? color.yellow : color.ink }, bar]} />
+      <View style={[m.track, { backgroundColor: dark ? color.night : color.line }]}>
+        <Animated.View style={[m.fill, { backgroundColor: left < 0 ? color.red : dark ? color.yellow : color.blue }, bar]} />
       </View>
       <Txt v="small" c={dark ? color.paper : color.ink} style={{ marginTop: 6 }}>
         {left < 0 ? `${naira(-left)} over your ${naira(budget)} budget` : `${naira(left)} left of ${naira(budget)}`}
@@ -21,4 +21,4 @@ export function Meter({ spent, budget, dark }: { spent: number; budget: number; 
     </View>
   );
 }
-const m = StyleSheet.create({ track: { height: 10, borderRadius: 5, overflow: 'hidden' }, fill: { height: 10, borderRadius: 5 } });
+const m = StyleSheet.create({ track: { height: 8, borderRadius: 4, overflow: 'hidden' }, fill: { height: 8, borderRadius: 4 } });

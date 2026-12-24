@@ -65,7 +65,7 @@ export default function Messages() {
         const isNew = m.id.startsWith('s') ? !m.read : fresh.has(m.id);
         return (
           <Press key={m.id} dip={0.99} onPress={() => { const u = safeUrl(m.url); tick(); if (u && u !== '/messages') go(u); }}
-            style={{ marginHorizontal: -12, paddingHorizontal: 12, paddingVertical: 12, borderRadius: 12, marginBottom: 4, backgroundColor: isNew ? color.yellowSoft : color.paper }}>
+            style={{ paddingHorizontal: 14, paddingVertical: 14, borderRadius: 18, marginBottom: 8, backgroundColor: isNew ? color.yellowSoft : color.paper }}>
             <Txt v="strong">{m.title}</Txt>
             <Txt style={{ marginTop: 2 }}>{m.body}</Txt>
             <Txt v="small" c={isNew ? color.ink : color.inkSoft} style={{ marginTop: 4 }}>{when(m.at)}</Txt>
@@ -88,7 +88,7 @@ export default function Messages() {
           <Txt style={{ marginTop: 4, marginBottom: 12 }}>For your pitch, so nobody has to wait an hour. It arrives on this phone straight away.</Txt>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {examples.map(([label, n]) => (
-              <Press key={label} style={{ minHeight: 46, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 12, backgroundColor: color.wall }}
+              <Press key={label} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 18, borderRadius: 999, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line }}
                 onPress={async () => {
                   tick();
                   const ok = await allow();

@@ -8,6 +8,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { Aura } from '@bokku/shared/aura';
 import { Txt } from '@bokku/shared/kit';
 import { maxWidth } from './shelf';
 import { barHeight, color, gutter } from '@bokku/shared/theme';
@@ -32,7 +33,7 @@ type Props = {
 };
 
 /** A page whose big title folds into a slim bar, while the tab bar shrinks on the way down. */
-export function Screen({ title, field = color.yellow, top, children, foot = 0, scrollRef, onY, onBody }: Props) {
+export function Screen({ title, field = color.wall, top, children, foot = 0, scrollRef, onY, onBody }: Props) {
   const insets = useSafeAreaInsets();
   const under = useFoot();
   const y = useSharedValue(0);
@@ -65,7 +66,7 @@ export function Screen({ title, field = color.yellow, top, children, foot = 0, s
   const bounce = useAnimatedStyle(() => ({ height: Math.max(0, -y.value) }));
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.paper }}>
+    <View style={{ flex: 1, backgroundColor: color.wall }}>
       <Animated.View style={[StyleSheet.absoluteFill, { bottom: undefined, backgroundColor: field }, bounce]} />
       <Animated.ScrollView
         ref={scrollRef}
@@ -76,11 +77,12 @@ export function Screen({ title, field = color.yellow, top, children, foot = 0, s
         contentContainerStyle={{ paddingBottom: under + foot + 20 }}
       >
         <View style={{ backgroundColor: field, paddingTop: insets.top + 8, paddingBottom: 24 }}>
+          {field !== color.ink && <Aura name="screen" />}
           <View style={st.page}>{top}</View>
         </View>
         <View style={st.page} onLayout={(e) => onBody?.(e.nativeEvent.layout.y)}>{children}</View>
       </Animated.ScrollView>
-      <Animated.View style={[st.slim, { paddingTop: insets.top, backgroundColor: field, pointerEvents: 'none' }, slim]}>
+      <Animated.View style={[st.slim, { paddingTop: insets.top, backgroundColor: field === color.wall ? 'rgba(244, 246, 251, 0.96)' : field, borderBottomWidth: 1, borderBottomColor: color.line, pointerEvents: 'none' }, slim]}>
         <View style={[st.page, { height: 46, justifyContent: 'center', paddingHorizontal: gutter }]}>
           <Txt v="head" numberOfLines={1} c={field === color.ink ? color.paper : color.ink}>{title}</Txt>
         </View>

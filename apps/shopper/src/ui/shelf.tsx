@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 
 import { product, type Product } from '@bokku/shared/catalog';
 import { tick } from '@bokku/shared/feel';
@@ -8,7 +8,7 @@ import { naira } from '@bokku/shared/money';
 import { useApp } from '@/state/store';
 import { Glyph, Press, Price, Txt } from '@bokku/shared/kit';
 import { Pack } from '@bokku/shared/pack';
-import { color, gutter } from '@bokku/shared/theme';
+import { color, glow, gutter, radius, soft } from '@bokku/shared/theme';
 
 const GAP = 8;
 export const maxWidth = 560;
@@ -28,16 +28,18 @@ function Item({ p, width, ticket, note }: { p: Product; width: number; ticket: s
         accessibilityHint="Opens details"
         onPress={() => router.push(`/product/${p.id}`)}
       >
-        <View style={{ height: width * 0.98, alignItems: 'center', justifyContent: 'flex-end' }}>
-          <View style={gone ? { opacity: 0.3 } : null} needsOffscreenAlphaCompositing={gone}>
-            <Pack kind={p.kind} tone={p.tone} label={p.label} size={width * 0.9 * (p.scale ?? 1)} />
+        <View style={[s.card, { backgroundColor: ticket }, ticket === color.paper && soft]}>
+          <View style={[s.stage, { height: width * 0.8 }]}>
+            <View style={gone ? { opacity: 0.3 } : null} needsOffscreenAlphaCompositing={gone}>
+              <Pack kind={p.kind} tone={p.tone} label={p.label} size={width * 0.66 * (p.scale ?? 1)} />
+            </View>
+            {level === 'few' && !gone && <View style={s.few}><Txt v="ticket" style={{ fontSize: 11, lineHeight: 14 }}>Few left</Txt></View>}
           </View>
-        </View>
-        <View style={s.rail} />
-        <View style={[s.ticket, { backgroundColor: ticket }]}>
-          <Price n={p.price} size={29} />
-          <Txt v="ticket" numberOfLines={1} style={{ marginTop: 2, marginRight: -6 }}>{note ?? p.name}</Txt>
-          <View style={s.size}><Txt v="ticket" c={color.inkSoft} numberOfLines={2}>{gone ? 'Finished today' : level === 'few' ? 'Few left' : p.size}</Txt></View>
+          <View style={{ paddingHorizontal: 4, paddingTop: 8 }}>
+            <Price n={p.price} size={19} />
+            <Txt v="ticket" numberOfLines={1} style={{ marginTop: 3 }}>{note ?? p.name}</Txt>
+            <View style={s.size}><Txt v="ticket" c={color.inkSoft} numberOfLines={1}>{gone ? 'Finished today' : p.size}</Txt></View>
+          </View>
         </View>
       </Press>
       <Press
@@ -45,7 +47,7 @@ function Item({ p, width, ticket, note }: { p: Product; width: number; ticket: s
         dip={0.86}
         hitSlop={8}
         onPress={() => { tick(); if (gone) router.push(`/product/${p.id}`); else add(p.id); }}
-        style={[s.add, { backgroundColor: qty ? color.ink : color.blue }]}
+        style={[s.add, { backgroundColor: qty ? color.ink : color.blue }, !qty && glow]}
       >
         {gone ? <Glyph name="bell" c={color.paper} size={20} /> : qty ? (
           <Animated.View key={qty} entering={ZoomIn.duration(160)}>
@@ -58,19 +60,20 @@ function Item({ p, width, ticket, note }: { p: Product; width: number; ticket: s
 }
 
 /** Three across, like a real bay. Aisles run down the page, so nothing scrolls sideways. */
-export function Shelf({ ids, ticket = color.yellow, notes }: { ids: string[]; ticket?: string; notes?: Record<string, string> }) {
+export function Shelf({ ids, ticket = color.paper, notes }: { ids: string[]; ticket?: string; notes?: Record<string, string> }) {
   const page = usePage();
   const w = Math.floor((page - gutter * 2 - GAP * 2) / 3);
   const rows: string[][] = [];
   for (let i = 0; i < ids.length; i += 3) rows.push(ids.slice(i, i + 3));
   return (
-    <View style={{ gap: 22 }}>
-      {rows.map((row) => (
-        <View key={row.join()}>
-          <View style={[s.beam, { top: w * 0.98 }]} />
-          <View style={{ flexDirection: 'row', gap: GAP, paddingHorizontal: gutter }}>
-            {row.map((id) => <Item key={id} p={product(id)} width={w} ticket={ticket} note={notes?.[id]} />)}
-          </View>
+    <View style={{ gap: GAP + 4 }}>
+      {rows.map((row, r) => (
+        <View key={row.join()} style={{ flexDirection: 'row', gap: GAP, paddingHorizontal: gutter }}>
+          {row.map((id, i) => (
+            <Animated.View key={id} entering={FadeInDown.delay(Math.min(r * 3 + i, 9) * 40).duration(380).springify().damping(20)}>
+              <Item p={product(id)} width={w} ticket={ticket} note={notes?.[id]} />
+            </Animated.View>
+          ))}
         </View>
       ))}
     </View>
@@ -78,9 +81,9 @@ export function Shelf({ ids, ticket = color.yellow, notes }: { ids: string[]; ti
 }
 
 const s = StyleSheet.create({
-  beam: { position: 'absolute', left: 0, right: 0, height: 12, backgroundColor: color.blue, borderBottomWidth: 4, borderBottomColor: color.blueDeep },
-  rail: { height: 8 },
-  ticket: { paddingHorizontal: 8, paddingTop: 7, paddingBottom: 4, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, borderTopLeftRadius: 3, borderTopRightRadius: 3 },
-  size: { height: 40, justifyContent: 'center', paddingRight: 38 },
-  add: { position: 'absolute', right: 6, bottom: 6, width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  card: { borderRadius: radius.chip + 2, padding: 6, paddingBottom: 8 },
+  stage: { borderRadius: radius.chip - 2, backgroundColor: '#F1F4FD', alignItems: 'center', justifyContent: 'center' },
+  few: { position: 'absolute', left: 6, top: 6, backgroundColor: color.yellow, borderRadius: radius.pill, paddingHorizontal: 7, paddingVertical: 2 },
+  size: { height: 20, justifyContent: 'center' },
+  add: { position: 'absolute', right: 11, top: 11, width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });

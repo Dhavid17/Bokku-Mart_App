@@ -15,7 +15,7 @@ export function useSession(): { session: Session | null; ready: boolean } {
 export function Field({ label, style, ...p }: TextInputProps & { label: string }) {
   return (
     <View style={{ gap: 6 }}>
-      <Txt v="small">{label}</Txt>
+      <Txt v="small" c={color.inkSoft}>{label}</Txt>
       <TextInput accessibilityLabel={label} placeholderTextColor={color.inkSoft} {...p} style={[st.input, style]} />
     </View>
   );
@@ -108,5 +108,5 @@ export const Link = ({ label, onPress }: { label: string; onPress: () => void })
 );
 
 const st = StyleSheet.create({
-  input: { minHeight: 54, borderRadius: 14, backgroundColor: color.paper, borderWidth: 2, borderColor: color.line, paddingHorizontal: 16, fontFamily: font.semi, fontSize: 17, color: color.ink },
+  input: { minHeight: 54, borderRadius: 18, backgroundColor: color.paper, borderWidth: 1.5, borderColor: color.line, paddingHorizontal: 18, fontFamily: font.medium, fontSize: 16, color: color.ink },
 });

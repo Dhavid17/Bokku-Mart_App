@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, LinearTransition } from 'react-native-reanimated';
 
 import { product } from '@bokku/shared/catalog';
 import { done, tick } from '@bokku/shared/feel';
@@ -11,7 +11,7 @@ import { useApp, useForecast } from '@/state/store';
 import { Gap, IconButton, Press, Row, Rule, Stepper, Toggle, Txt } from '@bokku/shared/kit';
 import { Pack } from '@bokku/shared/pack';
 import { Screen } from '@/ui/screen';
-import { color, gutter } from '@bokku/shared/theme';
+import { color, gutter, radius, soft } from '@bokku/shared/theme';
 
 export default function Refill() {
   const list = useForecast();
@@ -35,7 +35,7 @@ export default function Refill() {
         <View style={{ paddingHorizontal: gutter }}>
           <Gap h={10} />
           <Txt v="display" accessibilityRole="header">What finishes next</Txt>
-          <Txt style={{ marginTop: 8 }}>
+          <Txt c={color.inkSoft} style={{ marginTop: 8 }}>
             {list.length
               ? `Worked out from your past trips. Keeping these stocked costs about ${naira(Math.round(month / 100) * 100)} a month.`
               : 'Buy the same thing twice and it shows up here with the day it should finish.'}
@@ -44,13 +44,13 @@ export default function Refill() {
       }
     >
       <View style={{ paddingHorizontal: gutter, paddingTop: 14 }}>
-        {list.map((f) => {
+        {list.map((f, i) => {
           const p = product(f.id);
           const low = isLow(f);
           const open = openId === f.id;
           const inBasket = basket[f.id] ?? 0;
           return (
-            <Animated.View key={f.id} layout={LinearTransition.duration(180)} style={[s.item, low && s.low]}>
+            <Animated.View key={f.id} entering={FadeInDown.delay(Math.min(i, 8) * 45).springify().damping(20)} layout={LinearTransition.springify().damping(22)} style={[s.item, soft, low && s.low]}>
               <Row style={{ gap: 12 }}>
                 <Press
                   dip={0.99}
@@ -60,20 +60,20 @@ export default function Refill() {
                   onPress={() => { tick(); setOpen(open ? null : f.id); }}
                   style={s.main}
                 >
-                  <Pack kind={p.kind} tone={p.tone} label={p.label} size={58} middle />
+                  <View style={s.thumb}><Pack kind={p.kind} tone={p.tone} label={p.label} size={46} middle /></View>
                   <View style={{ flex: 1 }}>
                     <Txt v="strong" numberOfLines={1}>{p.name}</Txt>
-                    <Txt v="small" c={low ? color.ink : color.inkSoft}>{leftWords(f.daysLeft)}</Txt>
+                    <Txt v="small" c={low ? '#A86A00' : color.inkSoft}>{leftWords(f.daysLeft)}</Txt>
                     <View style={s.level}>
-                      <View style={[s.fill, { width: `${Math.max(3, f.share * 100)}%` }]} />
+                      <View style={[s.fill, { width: `${Math.max(3, f.share * 100)}%` }, low && { backgroundColor: color.yellow }]} />
                     </View>
                   </View>
                 </Press>
                 <IconButton
                   name={inBasket ? 'check' : 'plus'}
                   label={inBasket ? `${p.short} is in your basket` : `Add ${f.usualQty} ${p.short}`}
-                  bg={inBasket ? color.ink : color.blue}
-                  c={inBasket ? color.yellow : color.paper}
+                  bg={inBasket ? color.blueSoft : color.blue}
+                  c={inBasket ? color.blue : color.paper}
                   disabled={!!inBasket}
                   onPress={() => { done(); add(f.id, f.usualQty); }}
                 />
@@ -99,21 +99,24 @@ export default function Refill() {
         )}
         <Gap h={26} />
         <Txt v="title" accessibilityRole="header">Do it for me</Txt>
-        <Gap h={4} />
+        <Gap h={10} />
+        <View style={[s.card, soft]}>
         <Toggle title="Fill my basket when things run low" note="You still check and pay. Nothing is bought without you." on={settings.autoAdd} onChange={(v) => set({ autoAdd: v })} />
         <Rule />
         <Toggle title="Remind me the evening before" note="One message at 6pm, only when something is about to finish." on={wants.refills} onChange={remind} />
+        </View>
       </View>
     </Screen>
   );
 }
 
 const s = StyleSheet.create({
-  item: { paddingVertical: 10 },
-  // The highlight sticks out past the gutter so the packs stay in line with the rest.
-  low: { backgroundColor: color.yellowSoft, marginHorizontal: -12, paddingHorizontal: 12, borderRadius: 12, marginBottom: 6 },
+  item: { backgroundColor: color.paper, borderRadius: radius.chip + 4, padding: 10, paddingRight: 12, marginBottom: 10 },
+  low: { borderWidth: 1.5, borderColor: '#FFE58A' },
   main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14 },
-  level: { height: 8, borderRadius: 4, backgroundColor: '#D3DAF6', marginTop: 8, overflow: 'hidden' },
-  fill: { height: 8, borderRadius: 4, backgroundColor: color.blue },
+  thumb: { width: 64, height: 64, borderRadius: radius.chip, backgroundColor: '#F1F4FD', alignItems: 'center', justifyContent: 'center' },
+  level: { height: 6, borderRadius: 3, backgroundColor: color.line, marginTop: 8, overflow: 'hidden' },
+  fill: { height: 6, borderRadius: 3, backgroundColor: color.blue },
+  card: { backgroundColor: color.paper, borderRadius: radius.card, paddingHorizontal: 16 },
   more: { marginTop: 14, gap: 10, paddingBottom: 4 },
 });

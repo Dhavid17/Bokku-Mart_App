@@ -77,7 +77,7 @@ export default function Order() {
     <Frame title={`${job.who || 'Shopper'}, ${plural(job.lines.reduce((s, l) => s + l.qty, 0), 'item')}`} left={back} dock={dock}
       note={job.status === 'ready' ? 'Ready. Check the pass at the door before you hand it over.' : job.ifMissing === 'swap' ? 'If something is finished, swap it for something close.' : 'If something is finished, leave it out.'}>
       {!!newCode && packing && (
-        <View style={[st.box, { marginTop: 14, backgroundColor: color.yellow }]}>
+        <View style={[st.box, { marginTop: 14, backgroundColor: color.yellowSoft }]}>
           <Txt v="head">New barcode. Which one is it?</Txt>
           {lines.filter((l) => l.state === 'waiting').slice(0, 6).map((l) => (
             <Press key={l.id} style={st.swap} accessibilityLabel={`It is ${product(l.id).name}`} onPress={() => { useStaff.setState((s) => ({ learned: { ...s.learned, [newCode]: l.id } })); setNewCode(''); done(); void put(l, 'packed'); }}>
@@ -132,7 +132,7 @@ export default function Order() {
                 </View>
               ) : (
                 <Press dip={0.99} onPress={() => { tick(); setOpen(l.id); }} style={{ minHeight: 40, marginLeft: 76, justifyContent: 'center', alignSelf: 'flex-start' }}>
-                  <Txt v="strong" style={{ textDecorationLine: 'underline' }}>It is finished</Txt>
+                  <Txt v="strong" c={color.blue}>It is finished</Txt>
                 </Press>
               )
             )}
@@ -146,7 +146,7 @@ export default function Order() {
 
 const st = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 76 },
-  tick: { width: 48, height: 48, borderRadius: 12, borderWidth: 3, borderColor: '#8A97CC', alignItems: 'center', justifyContent: 'center' },
-  box: { backgroundColor: color.wall, borderRadius: 14, padding: 14, gap: 10, marginBottom: 8 },
-  swap: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: color.paper, borderRadius: 10, paddingHorizontal: 10, minHeight: 58 },
+  tick: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: '#CBD0E2', alignItems: 'center', justifyContent: 'center' },
+  box: { backgroundColor: color.paper, borderRadius: 18, padding: 14, gap: 10, marginBottom: 8, borderWidth: 1, borderColor: color.line },
+  swap: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: color.wall, borderRadius: 14, paddingHorizontal: 10, minHeight: 58 },
 });

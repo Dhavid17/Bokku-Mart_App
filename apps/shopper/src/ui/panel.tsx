@@ -16,7 +16,7 @@ import { live } from '@bokku/shared/server';
 import { useApp, useUi } from '@/state/store';
 import { Button, Gap, Glyph, IconButton, Press, Row, Txt } from '@bokku/shared/kit';
 import { usePage } from './shelf';
-import { color, gutter } from '@bokku/shared/theme';
+import { color, gutter, radius, soft } from '@bokku/shared/theme';
 
 const ease = { duration: 260, easing: Easing.out(Easing.cubic) };
 
@@ -38,7 +38,7 @@ export function Panel() {
   const { top, bottom } = useSafeAreaInsets();
   const width = Math.min(usePage() * 0.88, 420);
   const open = useUi((u) => u.open);
-  const { storeId, setStore, watches, watch, orders, inbox } = useApp();
+  const { storeId, setStore, watches, watch, orders, inbox, name } = useApp();
   const unread = inbox.filter((m) => !m.read).length;
   const go = (to: Href) => { close(); router.push(to); };
   const since = new Date(); since.setDate(1); since.setHours(0, 0, 0, 0);
@@ -98,28 +98,43 @@ export function Panel() {
   const list = here ? [...stores].sort((a, b) => km(here, a) - km(here, b)) : stores;
   return (
     <View style={StyleSheet.absoluteFill}>
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(11, 26, 94, 0.48)' }, veil]}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(14, 20, 51, 0.36)' }, veil]}>
         <Pressable accessibilityLabel="Close" style={{ flex: 1 }} onPress={close} />
       </Animated.View>
       <GestureDetector gesture={pan}>
         <Animated.View style={[s.sheet, { width, paddingTop: top + 8 }, slide]}>
-          <View style={{ alignItems: 'flex-end', paddingHorizontal: gutter }}>
-            <IconButton name="close" label="Close" onPress={close} />
-          </View>
-          <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: bottom + 32 }}>
-            {([
-              ['/messages', unread ? `Messages, ${unread} new` : 'Messages'],
-              ['/wallet', 'Wallet'],
-              ['/rewards', 'Rewards and Cheaper Pick'],
-              ['/cook', 'Cook for people'],
-              ...(live ? [['/account', 'Account'] as const] : []),
-            ] as const).map(([to, label]) => (
-              <Press key={to} dip={0.99} onPress={() => { tick(); go(to as Href); }} style={s.link}><Txt v="title">{label}</Txt></Press>
-            ))}
+          <Row style={{ paddingHorizontal: gutter, gap: 12 }}>
+            <View style={s.avatar}><Txt v="title" c={color.paper}>{(name.trim()[0] ?? 'B').toUpperCase()}</Txt></View>
+            <View style={{ flex: 1 }}>
+              <Txt v="head" numberOfLines={1}>{name.trim() || 'Welcome'}</Txt>
+              <Txt v="small" c={color.inkSoft} numberOfLines={1}>{live ? 'Bokku Mart' : 'Demo, sample data'}</Txt>
+            </View>
+            <IconButton name="close" label="Close" bg={color.paper} onPress={close} />
+          </Row>
+          <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: bottom + 32, paddingTop: 18 }}>
+            <View style={[s.group, soft]}>
+              {([
+                ['/messages', 'Messages', unread ? `${unread} new` : ''],
+                ['/wallet', 'Wallet', ''],
+                ['/rewards', 'Rewards', 'Points and Cheaper Pick'],
+                ['/cook', 'Cook for people', ''],
+                ...(live ? [['/account', 'Account', ''] as const] : []),
+              ] as const).map(([to, label, note], i) => (
+                <Press key={to} dip={0.99} accessibilityLabel={note ? `${label}, ${note}` : label} onPress={() => { tick(); go(to as Href); }} style={[s.link, i > 0 && s.rule]}>
+                  <View style={{ flex: 1 }}>
+                    <Txt v="strong">{label}</Txt>
+                    {!!note && <Txt v="small" c={to === '/messages' ? color.blue : color.inkSoft}>{note}</Txt>}
+                  </View>
+                  <View style={{ transform: [{ rotate: '180deg' }] }}><Glyph name="back" size={18} c={color.inkSoft} /></View>
+                </Press>
+              ))}
+            </View>
             {hasServer && (
-              <Press dip={0.99} onPress={() => { tick(); void switchMode(live ? 'demo' : 'live'); }} style={s.link}>
-                <Txt v="title">{live ? 'Try the demo' : 'Leave the demo'}</Txt>
-                <Txt v="small" c={color.inkSoft}>{live ? 'Sample data, no account. Your real basket stays as it is.' : 'You are on sample data. Go back to the real app.'}</Txt>
+              <Press dip={0.99} onPress={() => { tick(); void switchMode(live ? 'demo' : 'live'); }} style={[s.group, s.link, { marginTop: 12 }]}>
+                <View style={{ flex: 1 }}>
+                  <Txt v="strong">{live ? 'Try the demo' : 'Leave the demo'}</Txt>
+                  <Txt v="small" c={color.inkSoft}>{live ? 'Sample data, no account. Your real basket stays as it is.' : 'You are on sample data. Go back to the real app.'}</Txt>
+                </View>
               </Press>
             )}
             <Gap h={22} />
@@ -132,7 +147,7 @@ export function Panel() {
               const on = st.id === storeId;
               return (
                 // The chosen row sticks out past the text, so every name keeps one left edge.
-                <Press key={st.id} dip={0.99} accessibilityState={{ selected: on }} onPress={() => { tick(); setStore(st.id); }} style={[s.store, on && { backgroundColor: color.yellow }]}>
+                <Press key={st.id} dip={0.99} accessibilityState={{ selected: on }} onPress={() => { tick(); setStore(st.id); }} style={[s.store, on && { backgroundColor: color.blueSoft }]}>
                   <View style={{ flex: 1 }}>
                     <Txt v="strong">{st.name}</Txt>
                     <Txt v="small" c={on ? color.ink : color.inkSoft} numberOfLines={1}>
@@ -176,8 +191,11 @@ export function Panel() {
 }
 
 const s = StyleSheet.create({
-  sheet: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: color.paper },
-  store: { marginHorizontal: -12, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 10, flexDirection: 'row', alignItems: 'center', minHeight: 58 },
-  link: { minHeight: 48, justifyContent: 'center' },
+  sheet: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: color.wall, borderTopRightRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden' },
+  store: { marginHorizontal: -12, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 16, flexDirection: 'row', alignItems: 'center', minHeight: 58 },
+  link: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  group: { backgroundColor: color.paper, borderRadius: radius.card, paddingHorizontal: 16 },
+  rule: { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: color.line },
+  avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: color.ink, alignItems: 'center', justifyContent: 'center' },
   line: { flexDirection: 'row', alignItems: 'center', minHeight: 50, gap: 12 },
 });

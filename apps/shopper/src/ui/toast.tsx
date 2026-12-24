@@ -21,7 +21,7 @@ export function Toast() {
   if (!toast) return null;
   return (
     <View style={[s.wrap, { bottom: Math.max(bottom, 12) + (path === '/basket' ? 152 : 78) }]}>
-      <Animated.View key={toast.key} entering={FadeInDown.duration(200)} exiting={FadeOutDown.duration(160)} accessibilityLiveRegion="polite" style={[s.toast, lift]}>
+      <Animated.View key={toast.key} entering={FadeInDown.springify().damping(16)} exiting={FadeOutDown.duration(160)} accessibilityLiveRegion="polite" style={[s.toast, lift]}>
         <Txt v="strong" c={color.paper} style={{ flex: 1 }}>{toast.text}</Txt>
         {toast.undo && (
           <Press hitSlop={10} onPress={() => { toast.undo?.(); hush(); }} style={{ paddingVertical: 8 }}>
@@ -34,5 +34,5 @@ export function Toast() {
 }
 const s = StyleSheet.create({
   wrap: { position: 'absolute', left: gutter, right: gutter, alignItems: 'center', pointerEvents: 'box-none' },
-  toast: { width: '100%', maxWidth: 520, backgroundColor: color.ink, borderRadius: 14, paddingHorizontal: 18, minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  toast: { width: '100%', maxWidth: 520, backgroundColor: color.ink, borderRadius: 999, paddingHorizontal: 18, minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 14 },
 });

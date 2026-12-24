@@ -106,15 +106,15 @@ export default function Door() {
           <Txt v="title" c={color.paper} style={{ textAlign: 'center' }}>Scan their pass</Txt>
         </View>
       </View>
-      <View style={{ backgroundColor: color.blue, paddingHorizontal: gutter, paddingVertical: 16 }}>
+      <View style={{ backgroundColor: color.wall, paddingHorizontal: gutter, paddingVertical: 18, borderTopLeftRadius: 28, borderTopRightRadius: 28, marginTop: -28 }}>
         <View style={[page, { gap: 10 }]}>
-          <Txt v="strong" c={color.paper}>Code not scanning? Type the 6 letters</Txt>
+          <Txt v="strong">Code not scanning? Type the 6 letters</Txt>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <TextInput onChangeText={setTyped} maxLength={8} autoCapitalize="characters" autoCorrect={false}
-              accessibilityLabel="Pass code" placeholder="ABC234" placeholderTextColor="#8A97CC" onSubmitEditing={() => typed.length === 6 && look(typed)} style={st.input} />
-            <Button tone="yellow" label="Check" disabled={typed.length !== 6 || busy} onPress={() => look(typed)} />
+              accessibilityLabel="Pass code" placeholder="ABC234" placeholderTextColor="#B5BAD0" onSubmitEditing={() => typed.length === 6 && look(typed)} style={st.input} />
+            <Button label="Check" disabled={typed.length !== 6 || busy} onPress={() => look(typed)} />
           </View>
-          {checks.length > 0 && <Txt v="small" c={color.paper}>{digits(good)} let through, {digits(checks.length - good)} stopped on this phone</Txt>}
+          {checks.length > 0 && <Txt v="small" c={color.inkSoft}>{digits(good)} let through, {digits(checks.length - good)} stopped on this phone</Txt>}
         </View>
       </View>
     </View>
@@ -122,5 +122,5 @@ export default function Door() {
 }
 
 const st = StyleSheet.create({
-  input: { flex: 1, minWidth: 0, height: 58, borderRadius: 14, backgroundColor: color.paper, paddingHorizontal: 18, fontFamily: font.heavy, fontSize: 24, letterSpacing: 4, color: color.ink },
+  input: { flex: 1, minWidth: 0, height: 56, borderRadius: 999, borderWidth: 1, borderColor: color.line, backgroundColor: color.paper, paddingHorizontal: 18, fontFamily: font.heavy, fontSize: 24, letterSpacing: 4, color: color.ink },
 });

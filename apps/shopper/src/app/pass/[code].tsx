@@ -7,14 +7,15 @@ import { product } from '@bokku/shared/catalog';
 import { store } from '@bokku/shared/stores';
 import { naira, plural } from '@bokku/shared/money';
 import { useApp } from '@/state/store';
-import { Button, Gap, IconButton, Press, Price, Row, Txt } from '@bokku/shared/kit';
+import { Button, Gap, IconButton, Press, Price, Pulse, Rise, Row, Txt } from '@bokku/shared/kit';
+import { Aura } from '@bokku/shared/aura';
 import { ask, live as onServer } from '@bokku/shared/server';
 import { PASS_LASTS, writePass } from '@bokku/shared/pass';
 import { go } from '@/lib/go';
 import { loadOrders } from '@/lib/sync';
 import { Qr } from '@bokku/shared/qr';
 import { maxWidth, usePage } from '@/ui/shelf';
-import { color, gutter } from '@bokku/shared/theme';
+import { color, gutter, lift, radius, soft } from '@bokku/shared/theme';
 
 const reasons = ['spoilt', 'damaged', 'wrong item', 'not happy'] as const;
 
@@ -67,21 +68,25 @@ export default function Pass() {
     : collect ? (ready ? 'Ready. Come and collect' : 'Your shopping is being packed') : 'Paid. Show this at the door';
 
   return (
-    <View style={{ flex: 1, backgroundColor: live ? color.yellow : color.wall }}>
+    <View style={{ flex: 1, backgroundColor: color.wall }}>
+      <Aura name="pass" />
       <ScrollView contentContainerStyle={{ paddingTop: top + 8, paddingBottom: Math.max(bottom, 12) + 20 }}>
         <View style={[s.page, { paddingHorizontal: gutter }]}>
-          <IconButton name="close" label="Close" bg={color.paper} onPress={home} style={{ alignSelf: 'flex-end' }} />
+          <IconButton name="close" label="Close" bg={color.paper} onPress={home} style={[{ alignSelf: 'flex-end' }, soft]} />
           <Gap h={6} />
-          <Txt v="display" accessibilityRole="header">{title}</Txt>
-          <Txt v="strong" style={{ marginTop: 8 }}>
+          <Rise><Txt v="display" accessibilityRole="header">{title}</Txt></Rise>
+          <Row style={{ gap: 8, marginTop: 8 }}>
+          {live && <Pulse />}
+          <Txt v="strong" c={color.inkSoft} style={{ flex: 1 }}>
             {live ? (collect ? `Bring this code to ${store(order.storeId).name}` : `Works for ${plural(left, 'more minute', 'more minutes')} at ${store(order.storeId).name}`) : `Bought at ${store(order.storeId).name}`}
           </Txt>
+          </Row>
           {live && (
-            <View style={s.code}>
+            <Rise i={1} style={[s.code, lift]}>
               <Qr value={qr} size={Math.min(page - gutter * 2 - 60, 270)} />
               <Txt v="display" style={{ letterSpacing: 5, marginTop: 2 }} accessibilityLabel={order.code.split('').join(' ')}>{order.code}</Txt>
               {(!order.status || practice) && <Txt v="small" c={color.inkSoft}>Demo pass, nothing was charged</Txt>}
-            </View>
+            </Rise>
           )}
           {live && !onServer && Platform.OS !== 'web' && (
             <>
@@ -95,6 +100,7 @@ export default function Pass() {
             <Price n={order.total} size={34} />
           </Row>
           <Gap h={8} />
+          <View style={[s.list, soft]}>
           {order.lines.map((l) => {
             const sent = returns.some((r) => r.code === order.code && r.id === l.id);
             return (
@@ -120,9 +126,10 @@ export default function Pass() {
             </View>
             );
           })}
+          </View>
           <Gap h={22} />
           {live
-            ? <Button tone="ink" label="Done" onPress={() => go('/')} />
+            ? <Button label="Done" onPress={() => go('/')} />
             : <Button label="Buy all of this again" onPress={() => { addMany(order.lines, `${plural(n, 'item')} in your basket`); go('/basket'); }} />}
         </View>
       </ScrollView>
@@ -131,7 +138,8 @@ export default function Pass() {
 }
 
 const s = StyleSheet.create({
-  reason: { backgroundColor: color.paper, borderRadius: 12, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center' },
+  reason: { backgroundColor: color.blueSoft, borderRadius: radius.pill, paddingHorizontal: 16, minHeight: 40, justifyContent: 'center' },
   page: { width: '100%', maxWidth, alignSelf: 'center' },
-  code: { backgroundColor: color.paper, borderRadius: 6, alignItems: 'center', paddingTop: 14, paddingBottom: 18, marginTop: 22 },
+  code: { backgroundColor: color.paper, borderRadius: 28, alignItems: 'center', paddingTop: 22, paddingBottom: 22, marginTop: 22 },
+  list: { backgroundColor: color.paper, borderRadius: radius.card, paddingHorizontal: 16, paddingVertical: 10 },
 });

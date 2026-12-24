@@ -8,7 +8,7 @@ import { Button, Gap, Press, Price, Row, Txt } from '@bokku/shared/kit';
 import { digits, naira } from '@bokku/shared/money';
 import { POINTS_STEP, TOPUP } from '@bokku/shared/rewards';
 import { live } from '@bokku/shared/server';
-import { color, font } from '@bokku/shared/theme';
+import { color, font, radius } from '@bokku/shared/theme';
 import { addMoney, loadRewards, redeem, useRewards } from '@/lib/rewards';
 import { useApp } from '@/state/store';
 import { History } from '@/ui/history';
@@ -44,7 +44,7 @@ export default function Wallet() {
   return (
     <Page title="Wallet" note={real ? 'Pay in one tap at the till or in the app. Refunds land here at once.' : 'Practice money. No card is charged.'}>
       <Txt v="small" c={color.inkSoft}>In your wallet</Txt>
-      {r ? <Price n={r.balance} size={68} /> : <Txt v="display">One moment</Txt>}
+      {r ? <Price n={r.balance} size={56} roll /> : <Txt v="display">One moment</Txt>}
       <Gap h={24} />
       <Txt v="title" accessibilityRole="header">Add money</Txt>
       <Txt c={color.inkSoft} style={{ marginTop: 2 }}>{real ? 'You pay on Paystack. We never see your card.' : `Between ${naira(TOPUP.min)} and ${naira(TOPUP.max)} at a time.`}</Txt>
@@ -52,7 +52,7 @@ export default function Wallet() {
       <View style={s.chips}>
         {quick.map((n) => (
           <Press key={n} disabled={busy || !r} accessibilityLabel={`Add ${naira(n)}`} onPress={() => { tick(); void add(n); }} style={s.chip}>
-            <Price n={n} size={24} />
+            <Price n={n} size={19} />
           </Press>
         ))}
       </View>
@@ -76,9 +76,9 @@ export default function Wallet() {
         <View style={{ flex: 1 }}>
           <Txt v="small" c={color.yellow}>{r?.level ?? 'Blue'} member</Txt>
           <Txt v="title" c={color.paper}>{digits(r?.points ?? 0)} points</Txt>
-          <Txt v="small" c={color.paper} style={{ marginTop: 2 }}>Every {POINTS_STEP} points is {naira(POINTS_STEP)} here.</Txt>
+          <Txt v="small" c="#B8BEDA" style={{ marginTop: 2 }}>Every {POINTS_STEP} points is {naira(POINTS_STEP)} here.</Txt>
         </View>
-        <Txt v="strong" c={color.paper} style={{ textDecorationLine: 'underline' }}>Rewards</Txt>
+        <View style={{ backgroundColor: color.yellow, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 }}><Txt v="strong">Rewards</Txt></View>
       </Press>
       {!!r && r.points >= POINTS_STEP && (
         <Button tone="yellow" disabled={busy} label={`Turn ${digits(Math.floor(r.points / POINTS_STEP) * POINTS_STEP)} points into money`}
@@ -95,8 +95,8 @@ export default function Wallet() {
 
 const s = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  chip: { backgroundColor: color.wall, borderRadius: 14, paddingHorizontal: 18, height: 56, justifyContent: 'center', minWidth: '46%', flexGrow: 1, alignItems: 'center' },
-  field: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: color.wall, borderRadius: 14, paddingHorizontal: 16, height: 56 },
-  input: { flex: 1, height: 56, fontFamily: font.bold, fontSize: 18, color: color.ink, minWidth: 0 },
-  points: { marginTop: 26, backgroundColor: color.blue, borderRadius: 16, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  chip: { backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, borderRadius: radius.chip, paddingHorizontal: 18, height: 54, justifyContent: 'center', minWidth: '46%', flexGrow: 1, alignItems: 'center' },
+  field: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, borderRadius: radius.pill, paddingHorizontal: 18, height: 54 },
+  input: { flex: 1, height: 54, fontFamily: font.semi, fontSize: 16, color: color.ink, minWidth: 0 },
+  points: { marginTop: 24, backgroundColor: color.ink, borderRadius: radius.card, padding: 20, flexDirection: 'row', alignItems: 'center', gap: 12, overflow: 'hidden' },
 });

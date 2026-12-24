@@ -1,4 +1,5 @@
 import { useFonts } from 'expo-font';
+import { Aura } from '@bokku/shared/aura';
 import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -58,6 +59,7 @@ function Gate({ children }: { children: React.ReactNode }) {
   if (!ready || (session && job === 'loading')) return null;
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: color.wall }}>
+      <Aura name="gate" />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: top + 40, paddingBottom: bottom + 24, paddingHorizontal: gutter }}>
         <View style={page}>
           {session && job === 'lost' ? (
@@ -73,7 +75,15 @@ function Gate({ children }: { children: React.ReactNode }) {
               <Button label="Check again" onPress={() => again((n) => n + 1)} />
               <Button tone="quiet" label="Sign out" onPress={() => void account.signOut()} />
             </View>
-          ) : <SignIn note="For store staff. Use the email your manager has for you." />}
+          ) : (
+            <View style={{ gap: 18 }}>
+              <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: color.ink, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color.yellow }} />
+                <Txt v="ticket" c={color.paper}>Bokku Staff</Txt>
+              </View>
+              <SignIn note="For store staff. Use the email your manager has for you." />
+            </View>
+          )}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -107,7 +117,7 @@ export default function Root() {
       <StatusBar style="light" />
       <Gate>
         <Watch />
-        <Stack screenOptions={{ headerShown: false, fullScreenGestureEnabled: true, contentStyle: { backgroundColor: color.paper } }} />
+        <Stack screenOptions={{ headerShown: false, fullScreenGestureEnabled: true, contentStyle: { backgroundColor: color.wall } }} />
         <Toast />
       </Gate>
     </GestureHandlerRootView>

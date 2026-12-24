@@ -9,10 +9,11 @@ for a in ('shopper', 'staff'): print(a, adb('install', '-r', f'{apks}/bokku-{a}-
 print('Shopper')
 adb('shell', 'monkey', '-p', SHOP, '-c', 'android.intent.category.LAUNCHER', '1')
 # The app opens on the real service. The welcome screen offers the demo, which restarts the app.
-see('What should we call you', wait=90); shot('welcome-live')
+see('We tell you before the milk finishes', wait=90); shot('welcome-live')
 tap('Just looking? Try the demo'); time.sleep(6)
 see('This is the demo', wait=90); shot('welcome')
-tap('Start with messages on'); time.sleep(1); shot('ask')
+tap('Next', exact=True); see('Skip the queue'); tap('Skip', exact=True); see('Choose your store'); shot('store')
+tap('Continue', exact=True); see('What should we call you'); tap('Turn on messages'); time.sleep(1); shot('ask')
 allow('Allow', exact=True)
 see('nearly finished', wait=30); time.sleep(5); shot('home')
 n = adb('shell', 'dumpsys', 'notification', '--noredact')

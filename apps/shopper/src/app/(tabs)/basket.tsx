@@ -21,7 +21,7 @@ import { Meter } from '@bokku/shared/meter';
 import { Pack } from '@bokku/shared/pack';
 import { Screen, useFoot } from '@/ui/screen';
 import { maxWidth } from '@/ui/shelf';
-import { color, font, gutter } from '@bokku/shared/theme';
+import { color, font, gutter, radius, soft } from '@bokku/shared/theme';
 
 export default function Basket() {
   const { basket, budget, setBudget, setQty, swap, storeId, checkout, ifMissing, stock, say, practice, payWith } = useApp();
@@ -88,7 +88,7 @@ export default function Basket() {
             <Gap h={10} />
             {n ? (
               <>
-                <Price n={sum} size={74} />
+                <Price n={sum} size={52} roll />
                 <Row style={{ justifyContent: 'space-between' }}>
                   <Txt v="strong">{plural(n, 'item')} from {store(storeId).name}</Txt>
                   <IconButton name="share" label="Share this list" bg={color.paper} onPress={share} />
@@ -112,13 +112,13 @@ export default function Basket() {
                     style={s.input}
                   />
                 </View>
-                <Button tone="ink" label="Save" onPress={save} />
+                <Button label="Save" onPress={save} />
               </Row>
             ) : budget ? (
               <Press dip={0.99} accessibilityHint="Change your budget" onPress={edit}><Meter spent={sum} budget={budget} /></Press>
             ) : (
               <Press dip={0.98} hitSlop={8} onPress={edit} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}>
-                <Txt v="strong" style={{ textDecorationLine: 'underline' }}>Set a budget for this trip</Txt>
+                <View style={s.budget}><Glyph name="plus" size={16} c={color.blue} /><Txt v="strong" c={color.blue}>Set a budget for this trip</Txt></View>
               </Press>
             )}
           </View>
@@ -156,7 +156,7 @@ export default function Basket() {
             return (
               <Animated.View key={id} layout={LinearTransition.duration(180)} exiting={FadeOut.duration(120)} style={s.line}>
                 <Press accessibilityLabel={`${p.name}, details`} onPress={() => router.push(`/product/${id}`)}>
-                  <Pack kind={p.kind} tone={p.tone} label={p.label} size={62} middle />
+                  <View style={s.thumb}><Pack kind={p.kind} tone={p.tone} label={p.label} size={50} middle /></View>
                 </Press>
                 <View style={{ flex: 1, gap: 5 }}>
                   <Row style={{ gap: 10, alignItems: 'flex-start' }}>
@@ -164,7 +164,7 @@ export default function Basket() {
                       <Txt v="strong" numberOfLines={1}>{p.name}</Txt>
                       <Txt v="small" c={color.inkSoft}>{p.size}</Txt>
                     </View>
-                    <Price n={p.price * basket[id]} size={26} />
+                    <Price n={p.price * basket[id]} size={19} roll />
                   </Row>
                   <Row style={{ justifyContent: 'space-between', gap: 10 }}>
                     <Stepper qty={basket[id]} name={p.short} onChange={(q) => setQty(id, q)} />
@@ -182,12 +182,12 @@ export default function Basket() {
                 ['aisle', 'Pay here and walk out', 'You have picked it. Pay, then show your pass at the door.'],
                 ['collect', 'Pack it for me', `Collect from ${store(storeId).name} when the store says it is ready.`],
               ] as const).map(([id, title, note]) => (
-                <Press key={id} dip={0.99} accessibilityRole="radio" accessibilityState={{ checked: mode === id }} aria-checked={mode === id} onPress={() => { tick(); setMode(id); }} style={[s.mode, mode === id && { backgroundColor: color.wall }]}>
+                <Press key={id} dip={0.99} accessibilityRole="radio" accessibilityState={{ checked: mode === id }} aria-checked={mode === id} onPress={() => { tick(); setMode(id); }} style={[s.mode, mode === id && s.on]}>
                   <View style={{ flex: 1 }}>
                     <Txt v="strong">{title}</Txt>
                     <Txt v="small" c={color.inkSoft}>{note}</Txt>
                   </View>
-                  {mode === id && <Glyph name="check" c={color.blue} />}
+                  {mode === id && <View style={s.tick}><Glyph name="check" size={14} w={3} c={color.paper} /></View>}
                 </Press>
               ))}
               {mode === 'collect' && (
@@ -195,12 +195,12 @@ export default function Basket() {
                   <Txt v="title" accessibilityRole="header">If something is finished</Txt>
                   <Gap h={6} />
                   {([['swap', 'Give me something close', 'You never pay more. If it costs less, you get the difference.'], ['refund', 'Leave it out', 'You get the money for it back.']] as const).map(([id, title, note]) => (
-                    <Press key={id} dip={0.99} accessibilityRole="radio" accessibilityState={{ checked: ifMissing === id }} aria-checked={ifMissing === id} onPress={() => { tick(); useApp.setState({ ifMissing: id }); }} style={[s.mode, ifMissing === id && { backgroundColor: color.wall }]}>
+                    <Press key={id} dip={0.99} accessibilityRole="radio" accessibilityState={{ checked: ifMissing === id }} aria-checked={ifMissing === id} onPress={() => { tick(); useApp.setState({ ifMissing: id }); }} style={[s.mode, ifMissing === id && s.on]}>
                       <View style={{ flex: 1 }}>
                         <Txt v="strong">{title}</Txt>
                         <Txt v="small" c={color.inkSoft}>{note}</Txt>
                       </View>
-                      {ifMissing === id && <Glyph name="check" c={color.blue} />}
+                      {ifMissing === id && <View style={s.tick}><Glyph name="check" size={14} w={3} c={color.paper} /></View>}
                     </Press>
                   ))}
                 </View>
@@ -217,12 +217,12 @@ export default function Basket() {
                   return (
                     <Press key={id} dip={0.99} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on}
                       onPress={() => { tick(); if (short && rewards) { router.push('/wallet'); return; } if (rewards || id === 'card') useApp.setState({ payWith: id }); }}
-                      style={[s.mode, on && { backgroundColor: color.wall }]}>
+                      style={[s.mode, on && s.on]}>
                       <View style={{ flex: 1 }}>
                         <Txt v="strong">{title}</Txt>
                         <Txt v="small" c={short ? color.blue : color.inkSoft}>{note}</Txt>
                       </View>
-                      {on && <Glyph name="check" c={color.blue} />}
+                      {on && <View style={s.tick}><Glyph name="check" size={14} w={3} c={color.paper} /></View>}
                     </Press>
                   );
                 })}
@@ -242,10 +242,14 @@ export default function Basket() {
 }
 
 const s = StyleSheet.create({
-  field: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: color.paper, borderRadius: 14, paddingHorizontal: 16, height: 56 },
-  input: { flex: 1, height: 56, fontFamily: font.bold, fontSize: 20, color: color.ink, minWidth: 0 },
-  tip: { backgroundColor: color.wall, marginHorizontal: -8, padding: 16, borderRadius: 14, gap: 14, marginBottom: 10 },
-  line: { flexDirection: 'row', gap: 14, paddingVertical: 12, alignItems: 'center' },
-  mode: { marginHorizontal: -12, paddingHorizontal: 12, paddingVertical: 12, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64 },
-  dock: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 10, paddingHorizontal: gutter, alignItems: 'center', backgroundColor: color.paper },
+  field: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, borderRadius: radius.pill, paddingHorizontal: 18, height: 54 },
+  input: { flex: 1, height: 54, fontFamily: font.semi, fontSize: 17, color: color.ink, minWidth: 0 },
+  budget: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: color.blueSoft, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 9 },
+  tip: { backgroundColor: color.yellowSoft, padding: 16, borderRadius: radius.chip + 2, gap: 14, marginBottom: 12 },
+  line: { flexDirection: 'row', gap: 14, padding: 10, paddingRight: 14, alignItems: 'center', backgroundColor: color.paper, borderRadius: radius.chip + 4, marginBottom: 10, ...soft },
+  thumb: { width: 72, height: 72, borderRadius: radius.chip, backgroundColor: '#F1F4FD', alignItems: 'center', justifyContent: 'center' },
+  mode: { paddingHorizontal: 16, paddingVertical: 14, borderRadius: radius.chip + 2, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, backgroundColor: color.paper, borderWidth: 1.5, borderColor: color.line, marginBottom: 8 },
+  on: { borderColor: color.blue, backgroundColor: '#F7F8FF' },
+  tick: { width: 24, height: 24, borderRadius: 12, backgroundColor: color.blue, alignItems: 'center', justifyContent: 'center' },
+  dock: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 10, paddingHorizontal: gutter, alignItems: 'center', backgroundColor: 'rgba(244, 246, 251, 0.95)' },
 });

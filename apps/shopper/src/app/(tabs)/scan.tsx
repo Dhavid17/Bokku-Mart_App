@@ -162,7 +162,7 @@ export default function Scan() {
           {n > 0 && !unknown && (
             <Press accessibilityLabel={`Basket, ${plural(n, 'item')}`} onPress={() => router.navigate('/basket')} style={s.sum}>
               <Txt v="head" c={color.paper} style={{ flex: 1 }}>{plural(n, 'item')}</Txt>
-              <Price n={total(basket)} size={30} c={color.yellow} />
+              <Price n={total(basket)} size={22} c={color.yellow} roll />
               <View style={{ transform: [{ rotate: '180deg' }] }}><Glyph name="back" c={color.paper} /></View>
             </Press>
           )}
@@ -176,11 +176,11 @@ const s = StyleSheet.create({
   page: { width: '100%', maxWidth, alignSelf: 'center' },
   onCamera: { paddingHorizontal: gutter, textAlign: 'center', textShadowColor: 'rgba(11,26,94,0.8)', textShadowRadius: 10 },
   window: { flex: 1, maxHeight: 210, marginHorizontal: 44, marginTop: 44 },
-  corner: { position: 'absolute', width: 44, height: 44, borderColor: color.yellow },
-  sheet: { backgroundColor: color.yellow, paddingTop: 14 },
+  corner: { position: 'absolute', width: 44, height: 44, borderColor: color.yellow, borderRadius: 6 },
+  sheet: { backgroundColor: color.wall, paddingTop: 16, borderTopLeftRadius: 28, borderTopRightRadius: 28, marginTop: -24 },
   last: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: gutter },
-  teach: { height: 54, borderRadius: 14, backgroundColor: color.paper, paddingHorizontal: 16, fontFamily: font.semi, fontSize: 17, color: color.ink },
-  guess: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: color.paper, borderRadius: 10, paddingHorizontal: 12, minHeight: 50 },
-  input: { flex: 1, minWidth: 0, height: 56, borderRadius: 14, backgroundColor: color.paper, paddingHorizontal: 16, fontFamily: font.semi, fontSize: 17, color: color.ink },
-  sum: { marginHorizontal: gutter, marginTop: 12, backgroundColor: color.ink, borderRadius: 14, minHeight: 56, paddingLeft: 20, paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  teach: { height: 54, borderRadius: 999, borderWidth: 1, borderColor: color.line, backgroundColor: color.paper, paddingHorizontal: 16, fontFamily: font.semi, fontSize: 17, color: color.ink },
+  guess: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: color.paper, borderRadius: 16, paddingHorizontal: 12, minHeight: 50 },
+  input: { flex: 1, minWidth: 0, height: 54, borderRadius: 999, borderWidth: 1, borderColor: color.line, backgroundColor: color.paper, paddingHorizontal: 16, fontFamily: font.semi, fontSize: 17, color: color.ink },
+  sum: { marginHorizontal: gutter, marginTop: 12, backgroundColor: color.ink, borderRadius: 999, minHeight: 56, paddingLeft: 20, paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
 });

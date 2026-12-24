@@ -19,7 +19,9 @@
     "./meter": "./src/meter.tsx",
     "./auth": "./src/auth.tsx",
     "./rewards": "./src/rewards.ts",
-    "./mode": "./src/mode.ts"
+    "./mode": "./src/mode.ts",
+    "./aura": "./src/aura.tsx",
+    "./float": "./src/float.tsx"
   },
   "type": "module"
 }

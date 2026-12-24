@@ -11,7 +11,8 @@ import { Button, Glyph, IconButton, Press, Price, Row, Txt } from '@bokku/shared
 import { Pack } from '@bokku/shared/pack';
 import { scoreOf } from '@bokku/shared/rewards';
 import { live } from '@bokku/shared/server';
-import { color, gutter } from '@bokku/shared/theme';
+import { color, gutter, radius } from '@bokku/shared/theme';
+import { Aura } from '@bokku/shared/aura';
 import { gameToday, playGame, type Game } from '@/lib/rewards';
 import { useApp } from '@/state/store';
 import { maxWidth } from '@/ui/shelf';
@@ -81,9 +82,10 @@ export default function CheaperPick() {
 
   return (
     <View style={[s.page, { paddingTop: top + 8 }]}>
+      <Aura tone="night" name="game" />
       <View style={[s.inner, { flex: 1 }]}>
         <Row style={{ justifyContent: 'space-between' }}>
-          <IconButton name="close" label="Close the game" bg={color.blueDeep} c={color.paper} onPress={leave} />
+          <IconButton name="close" label="Close the game" bg={color.night} c={color.paper} onPress={leave} />
           {!!game && !result && (
             <View style={{ flexDirection: 'row', gap: 6 }} accessible accessibilityLabel={`Pair ${Math.min(round + 1, 5)} of 5`}>
               {game.rounds.map((_, i) => <View key={i} style={[s.dot, i < round && { backgroundColor: color.yellow }, i === round && { backgroundColor: color.paper }]} />)}
@@ -101,7 +103,7 @@ export default function CheaperPick() {
             <Row style={{ gap: 12, alignItems: 'stretch' }}>
               {pair.map((id) => <Card key={id} id={id} onPick={() => void pick(id)} />)}
             </Row>
-            <Txt c={color.paper} style={{ marginTop: 20, opacity: 0.85 }}>Today’s Bokku prices. Four points for each one you get right, ten more for all five.</Txt>
+            <Txt v="small" c="#B8BEDA" style={{ marginTop: 20 }}>Today’s Bokku prices. Four points for each one you get right, ten more for all five.</Txt>
           </Animated.View>
         )}
 
@@ -143,9 +145,9 @@ export default function CheaperPick() {
 }
 
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: color.blue },
+  page: { flex: 1, backgroundColor: color.ink },
   inner: { width: '100%', maxWidth, alignSelf: 'center', paddingHorizontal: gutter },
-  dot: { width: 22, height: 6, borderRadius: 3, backgroundColor: color.blueDeep },
-  card: { flex: 1, backgroundColor: color.paper, borderRadius: 18, padding: 14, paddingTop: 18, borderWidth: 3, minHeight: 190 },
-  dock: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 10, paddingHorizontal: gutter, alignItems: 'center', backgroundColor: color.blue },
+  dot: { width: 22, height: 6, borderRadius: 3, backgroundColor: color.night },
+  card: { flex: 1, backgroundColor: color.paper, borderRadius: radius.card, padding: 14, paddingTop: 18, borderWidth: 3, minHeight: 190 },
+  dock: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 10, paddingHorizontal: gutter, alignItems: 'center', backgroundColor: 'rgba(14, 20, 51, 0.92)' },
 });

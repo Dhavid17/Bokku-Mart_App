@@ -15,7 +15,7 @@ import { useApp, useForecast, useUi } from '@/state/store';
 import { Glyph, Press, Txt } from '@bokku/shared/kit';
 import { barShrink } from './screen';
 import { maxWidth } from './shelf';
-import { barHeight, color, gutter, lift } from '@bokku/shared/theme';
+import { barHeight, color, glow, gutter, lift } from '@bokku/shared/theme';
 
 const PAD = 5;
 const ROW = 46;
@@ -128,7 +128,7 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
             <View style={s.menu}>
               {items.map((m) => (
                 <Press key={m.label} dip={0.99} accessibilityRole="menuitem" onPress={() => { tick(); m.run(); }} style={s.item}>
-                  <Txt v="strong" c={color.paper} numberOfLines={1}>{m.label}</Txt>
+                  <Txt v="strong" numberOfLines={1}>{m.label}</Txt>
                 </Press>
               ))}
             </View>
@@ -137,7 +137,7 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
               {state.routes.map((r, i) => {
                 const name = r.name as TabName;
                 const on = state.index === i;
-                const c = on ? color.ink : color.paper;
+                const c = on ? color.blue : color.inkSoft;
                 return (
                   <Pressable
                     key={r.key}
@@ -170,7 +170,7 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
             </Animated.View>
           </Animated.View>
           <Animated.View style={round}>
-            <Press accessibilityLabel="Search, or paste your list" dip={0.92} onPress={() => { tick(); open({ searching: true, menu: null }); }} style={[s.search, lift]}>
+            <Press accessibilityLabel="Search, or paste your list" dip={0.92} onPress={() => { tick(); open({ searching: true, menu: null }); }} style={[s.search, glow]}>
               <Glyph name="search" c={color.paper} size={25} />
             </Press>
           </Animated.View>
@@ -181,15 +181,15 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
 }
 
 const s = StyleSheet.create({
-  veil: { backgroundColor: 'rgba(11, 26, 94, 0.42)' },
+  veil: { backgroundColor: 'rgba(14, 20, 51, 0.32)' },
   wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', pointerEvents: 'box-none' },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, width: '100%', maxWidth: maxWidth - gutter * 2 },
-  pill: { flex: 1, backgroundColor: color.ink, borderRadius: 32, justifyContent: 'flex-end', overflow: 'hidden' },
+  pill: { flex: 1, backgroundColor: color.paper, borderRadius: 32, borderWidth: 1, borderColor: 'rgba(228, 231, 241, 0.9)', justifyContent: 'flex-end', overflow: 'hidden' },
   menu: { position: 'absolute', left: 8, right: 8, top: 10 },
   item: { height: ROW, justifyContent: 'center', paddingHorizontal: 16 },
   tabs: { flexDirection: 'row', padding: PAD },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  blob: { position: 'absolute', left: PAD, top: PAD, bottom: PAD, borderRadius: 27, backgroundColor: color.yellow },
+  blob: { position: 'absolute', left: PAD, top: PAD, bottom: PAD, borderRadius: 27, backgroundColor: color.blueSoft },
   badge: { position: 'absolute', left: 15, top: -6, minWidth: 19, height: 19, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
   search: { flex: 1, borderRadius: 32, backgroundColor: color.blue, alignItems: 'center', justifyContent: 'center' },
 });

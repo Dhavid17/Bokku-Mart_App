@@ -100,7 +100,7 @@ export default function Root() {
   if (!ready) return null;
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: color.paper }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: color.wall }}>
       <StatusBar style="dark" />
       <Stack
         screenOptions={{

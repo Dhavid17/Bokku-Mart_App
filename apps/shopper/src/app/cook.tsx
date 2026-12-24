@@ -41,7 +41,7 @@ export default function Cook() {
           const on = m.id === meal.id;
           return (
             <Press key={m.id} accessibilityRole="radio" aria-checked={on} accessibilityState={{ checked: on }} onPress={() => { tick(); setMeal(m); setFlipped({}); }}
-              style={{ minHeight: 46, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 12, backgroundColor: on ? color.ink : color.wall }}>
+              style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 18, borderRadius: 999, backgroundColor: on ? color.blue : color.paper, borderWidth: 1, borderColor: on ? color.blue : color.line }}>
               <Txt v="strong" c={on ? color.paper : color.ink} numberOfLines={1}>{m.name}</Txt>
             </Press>
           );
@@ -64,7 +64,7 @@ export default function Cook() {
               <Txt v="small" c={color.inkSoft}>{l.gone ? 'Finished at your store today' : l.atHome ? 'You should still have this' : p.size}</Txt>
             </View>
             <Price n={p.price * l.qty} size={23} />
-            <View style={{ width: 30, height: 30, borderRadius: 8, borderWidth: 2.5, borderColor: l.take ? color.blue : '#8A97CC', backgroundColor: l.take ? color.blue : color.paper, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: l.take ? color.blue : '#CBD0E2', backgroundColor: l.take ? color.blue : color.paper, alignItems: 'center', justifyContent: 'center' }}>
               {l.take && <Glyph name="check" c={color.paper} size={20} w={3} />}
             </View>
           </Press>
