@@ -11,9 +11,10 @@ function Light({ g, id, drift }: { g: Glow; id: string; drift: number }) {
   const t = useSharedValue(0);
   const still = useReducedMotion();
   useEffect(() => {
-    if (!still) t.value = withRepeat(withTiming(1, { duration: 7000 + drift * 1500, easing: Easing.inOut(Easing.sin) }), -1, true);
+    if (!still) t.value = withRepeat(withTiming(1, { duration: 3200 + drift * 900, easing: Easing.inOut(Easing.sin) }), 2, true);
   }, [still]);
-  // Each light breathes and wanders a little, slowly, so the page feels alive without moving.
+  // Each light breathes out and back once when a page opens, then rests. A screen that never
+  // stops moving tires the eye and keeps screen readers waiting.
   const move = useAnimatedStyle(() => ({
     transform: [{ translateX: (t.value - 0.5) * 24 * (drift % 2 ? 1 : -1) }, { translateY: (t.value - 0.5) * 16 }, { scale: 1 + t.value * 0.08 }],
   }));

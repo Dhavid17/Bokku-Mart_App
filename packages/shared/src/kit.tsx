@@ -168,12 +168,12 @@ const k = StyleSheet.create({
   knob: { width: 24, height: 24, borderRadius: 12, backgroundColor: color.paper },
 });
 
-/** A small dot with a ring that keeps spreading out: this is live, right now. */
+/** A small dot whose ring spreads out a few times when it appears: this is live, right now. */
 export function Pulse({ c = '#2FBF71', size = 9 }: { c?: string; size?: number }) {
   const t = useSharedValue(0);
   const still = useReducedMotion();
   useEffect(() => {
-    if (!still) t.value = withRepeat(withTiming(1, { duration: 1500, easing: Easing.out(Easing.quad) }), -1, false);
+    if (!still) t.value = withRepeat(withTiming(1, { duration: 1500, easing: Easing.out(Easing.quad) }), 4, false);
   }, [still]);
   const ring = useAnimatedStyle(() => ({ opacity: 0.55 * (1 - t.value), transform: [{ scale: 1 + t.value * 1.6 }] }));
   return (
